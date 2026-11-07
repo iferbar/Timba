@@ -196,3 +196,19 @@ export const TrashIcon = () => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </Icon>
 )
+
+/** Guardar la copia de seguridad: flecha hacia la bandeja */
+export const SaveIcon = () => (
+  <Icon>
+    <path d="M12 3v12M7 10l5 5 5-5" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  </Icon>
+)
+
+/** Cargar una copia de seguridad: flecha saliendo de la bandeja */
+export const OpenIcon = () => (
+  <Icon>
+    <path d="M12 15V3M7 8l5-5 5 5" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  </Icon>
+)

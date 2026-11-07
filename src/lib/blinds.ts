@@ -28,7 +28,19 @@ const END_BB_DIVISOR = 12
 const OVERTIME_LEVELS = 4
 /** Niveles mínimos entre dos color-ups, para no parar la mesa cada dos por tres */
 const MIN_COLOR_UP_GAP = 2
-const NICE_MANTISSAS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
+const NICE_MANTISSAS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
+/**
+ * Subida máxima de un nivel al siguiente (×1,6) una vez pasadas las primeras
+ * ciegas (hasta 4 veces la inicial se puede doblar, como 5/10 → 10/20)
+ */
+const MAX_STEP = 1.6
+const EARLY_MAX_STEP = 2
+/** Peso de que cada subida se parezca a la anterior frente a seguir la curva ideal */
+const SMOOTHNESS = 1
+/** Tope de niveles de prórroga que se añaden solos si la partida no acaba */
+export const MAX_LEVELS = 60
+
+const maxStep = (from: number, startBB: number) => (from < 4 * startBB ? EARLY_MAX_STEP : MAX_STEP) + 1e-9
 
 /** Ciegas grandes "bonitas" cuya ciega pequeña se paga con la ficha más baja */
 function niceBigBlinds(smallest: number, max: number): number[] {
@@ -52,6 +64,77 @@ export function payable(amount: number, values: number[]): boolean {
   return ok[amount]
 }
 
+/**
+ * Ciegas grandes nivel a nivel: valores bonitos lo más cerca posible de la
+ * curva ideal, pero buscando la secuencia entera (programación dinámica) para
+ * que las subidas se parezcan entre sí y ninguna pase de ×1,6. Así no salen
+ * saltos como 150 → 250 → 400 → 500 → 800 al final de la partida.
+ */
+function smoothBigBlinds(candidates: number[], startBB: number, growth: number, count: number): number[] {
+  const c = candidates.includes(startBB) ? candidates : [startBB, ...candidates].sort((a, b) => a - b)
+  const logGrowth = Math.log(growth)
+  let cost = c.map((v) => (v === startBB ? 0 : Infinity))
+  const from: number[][] = []
+  for (let i = 1; i < count; i++) {
+    const ideal = startBB * Math.pow(growth, i)
+    const next = c.map(() => Infinity)
+    const prev = c.map(() => -1)
+    for (let j = 0; j < c.length; j++) {
+      const fit = Math.log(c[j] / ideal) ** 2
+      for (let k = 0; k < j; k++) {
+        if (cost[k] === Infinity || c[j] / c[k] > maxStep(c[k], startBB)) continue
+        const total = cost[k] + fit + SMOOTHNESS * (Math.log(c[j] / c[k]) - logGrowth) ** 2
+        if (total < next[j]) {
+          next[j] = total
+          prev[j] = k
+        }
+      }
+    }
+    // Sin valores para seguir subiendo (stack muy pequeño): se corta aquí
+    if (next.every((v) => v === Infinity)) break
+    cost = next
+    from.push(prev)
+  }
+  let j = cost.indexOf(Math.min(...cost))
+  const out = [c[j]]
+  for (let i = from.length - 1; i >= 0; i--) {
+    j = from[i][j]
+    out.unshift(c[j])
+  }
+  return out
+}
+
+/**
+ * Un nivel más de prórroga tras el último, para que la partida nunca se quede
+ * parada: sube como los últimos niveles (entre ×1,25 y ×1,6) con un valor
+ * bonito que se pague con las fichas que siguen en juego.
+ */
+export function nextOvertimeLevel(levels: BlindLevel[], chipValues: number[], levelMinutes: number): BlindLevel | null {
+  const last = levels.at(-1)
+  if (!last || levels.length >= MAX_LEVELS) return null
+  const retired = new Set(levels.flatMap((l) => l.colorUp))
+  const inPlay = chipValues.filter((v) => v > 0 && !retired.has(v)).sort((a, b) => a - b)
+  const smallest = inPlay[0] ?? chipValues[0]
+  if (!smallest) return null
+  const back = levels.at(-5) ?? levels[0]
+  const steps = Math.max(1, levels.length - 1 - levels.indexOf(back))
+  const trend = Math.pow(last.bigBlind / back.bigBlind, 1 / steps)
+  const ideal = last.bigBlind * Math.min(MAX_STEP, Math.max(1.25, trend))
+  const options = niceBigBlinds(smallest, last.bigBlind * MAX_STEP + 1).filter((bb) => bb > last.bigBlind)
+  // Si no hay valor bonito a menos de ×1,6, el doble (siempre se paga)
+  const bigBlind = options.length
+    ? options.reduce((best, bb) => (Math.abs(Math.log(bb / ideal)) < Math.abs(Math.log(best / ideal)) ? bb : best))
+    : last.bigBlind * 2
+  return {
+    level: last.level + 1,
+    smallBlind: bigBlind / 2,
+    bigBlind,
+    startMinute: last.startMinute + levelMinutes,
+    colorUp: [],
+    overtime: true,
+  }
+}
+
 export function blindStructure(input: BlindInput): BlindLevel[] {
   const values = [...new Set(input.chipValues.filter((v) => v > 0))].sort((a, b) => a - b)
   const { players, startingStack, levelMinutes, durationMinutes } = input
@@ -69,18 +152,7 @@ export function blindStructure(input: BlindInput): BlindLevel[] {
   const candidates = niceBigBlinds(smallest, totalChips * 2)
   const levelCount = Math.ceil(levelsToEnd) + OVERTIME_LEVELS
 
-  const bigBlinds: number[] = []
-  for (let i = 0; i < levelCount; i++) {
-    const ideal = startBB * Math.pow(growth, i)
-    const prev = bigBlinds.at(-1) ?? 0
-    // El valor bonito más cercano (en escala logarítmica), siempre subiendo
-    let best = candidates.find((c) => c > prev)
-    if (best === undefined) break
-    for (const c of candidates) {
-      if (c > prev && Math.abs(Math.log(c / ideal)) < Math.abs(Math.log(best / ideal))) best = c
-    }
-    bigBlinds.push(best)
-  }
+  const bigBlinds = smoothBigBlinds(candidates, startBB, growth, levelCount)
 
   const levels: BlindLevel[] = bigBlinds.map((bb, i) => ({
     level: i + 1,

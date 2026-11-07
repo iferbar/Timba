@@ -1,12 +1,16 @@
 import { useState, type ReactNode } from 'react'
+import { unlockAudio } from '../lib/alerts'
 import type { BlindLevel } from '../lib/blinds'
 import { formatNumber } from '../lib/format'
 import { useGamePlan } from '../lib/plan'
-import { handRoles } from '../lib/seats'
+import { drawSeats, drawSpeech, finalTableDue, handRoles, type GameTable, type TableDraw } from '../lib/seats'
+import { playDealerSound, speak } from '../lib/sounds'
+import { useAlertConfig } from '../lib/storage'
+import { useNow } from '../lib/useNow'
 import {
   alivePlayers,
-  buttonSeatOf,
   elapsedMs,
+  gameTables,
   finishers,
   formatClock,
   gameBuyIn,
@@ -34,6 +38,7 @@ import {
   StopIcon,
   PassIcon,
   PencilIcon,
+  ShuffleIcon,
   UndoIcon,
 } from './Icons'
 
@@ -51,7 +56,8 @@ const ONE_MINUTE = 60_000
  */
 export function Timer({ clock, onGoToChips }: Props) {
   const plan = useGamePlan()
-  const { game, now } = clock
+  const { game } = clock
+  const now = useNow(game ? isRunning(game) : false)
   const [counting, setCounting] = useState(false)
   // La mesa: 'knockout' para apuntar quién cae, 'view' solo para mirarla
   const [table, setTable] = useState<'knockout' | 'view' | null>(null)
@@ -107,9 +113,10 @@ export function Timer({ clock, onGoToChips }: Props) {
   const places = finishers(game)
   const lastOut = game.out?.at(-1)
   const chipColors = game.chips.map((c) => c.color)
-  // Con asientos sorteados: quién reparte y quién pone las ciegas en esta mano
-  const buttonSeat = buttonSeatOf(game)
-  const roles = game.names && buttonSeat !== undefined ? handRoles(game.names, game.out ?? [], buttonSeat) : null
+  // Con asientos sorteados: quién reparte y quién pone las ciegas en esta mano, en cada mesa
+  const tables = gameTables(game)
+  const out = game.out ?? []
+  const finalDue = finalTableDue(tables, out)
 
   return (
     <div className="screen timer">
@@ -129,41 +136,30 @@ export function Timer({ clock, onGoToChips }: Props) {
       <Blinds
         label={
           <>
-            Nivel {level.level} de {game.levels.length}
+            Nivel {level.level}
+            {!level.overtime && ` de ${game.levels.filter((l) => !l.overtime).length}`}
             {level.overtime && <span className="badge">Prórroga</span>}
           </>
         }
         level={level}
         next={next}
       >
-        {roles && game.names && !winner && (
-          <div className="blinds-hand">
-            <button className="hand-roles" onClick={() => setTable('view')} aria-label="Ver la mesa">
-              <span className="table-puck small" aria-label="Botón">
-                D
-              </span>
-              {/* Mano a mano el que reparte pone también la pequeña */}
-              {roles.small === roles.button && <small>SB</small>}
-              {game.names[roles.button]}
-              {roles.small !== roles.button && (
-                <>
-                  <small>SB</small>
-                  {game.names[roles.small]}
-                </>
-              )}
-              <small>BB</small>
-              {game.names[roles.big]}
-            </button>
-            <button className="hand-btn back" onClick={clock.prevHand} aria-label="Devolver el botón a la mano anterior">
-              <UndoIcon />
-            </button>
-            <button className="hand-btn" onClick={clock.nextHand} aria-label="Pasar el botón a la mano siguiente">
-              Pasar
-              <PassIcon />
-            </button>
-          </div>
-        )}
+        {tables &&
+          !winner &&
+          tables.map((t, i) => (
+            <HandRow
+              key={i}
+              label={tables.length > 1 ? `Mesa ${i + 1}` : undefined}
+              table={t}
+              out={out}
+              onView={() => setTable('view')}
+              onPrev={() => clock.prevHand(i)}
+              onNext={() => clock.nextHand(i)}
+            />
+          ))}
       </Blinds>
+
+      {finalDue && !winner && <FinalTableCard alive={alive} onSeat={clock.seatFinalTable} />}
 
       {level.colorUp.length > 0 && (
         <div className="note">
@@ -267,9 +263,8 @@ export function Timer({ clock, onGoToChips }: Props) {
           viewOnly={table === 'view'}
           alive={alive}
           prize={prizeList[alive.length - 1] ?? 0}
-          seats={buttonSeat !== undefined ? game.names : undefined}
+          tables={tables}
           out={game.out}
-          buttonSeat={buttonSeat}
           chipColors={chipColors}
           onPick={clock.eliminate}
           onClose={() => setTable(null)}
@@ -286,6 +281,80 @@ export function Timer({ clock, onGoToChips }: Props) {
         />
       )}
     </div>
+  )
+}
+
+/** Quién reparte y quién pone las ciegas en una mesa, con los botones para pasar la mano */
+function HandRow({
+  label,
+  table,
+  out,
+  onView,
+  onPrev,
+  onNext,
+}: {
+  label?: string
+  table: GameTable
+  out: string[]
+  onView: () => void
+  onPrev: () => void
+  onNext: () => void
+}) {
+  const { seats } = table
+  const roles = handRoles(seats, out, table.buttonSeat)
+  const where = label ? ` de la ${label.toLowerCase()}` : ''
+  return (
+    <div className="blinds-hand">
+      <button className="hand-roles" onClick={onView} aria-label={`Ver la mesa${where}`}>
+        {label && <span className="hand-table">{label}</span>}
+        <span className="table-puck small" aria-label="Botón">
+          D
+        </span>
+        {/* Mano a mano el que reparte pone también la pequeña */}
+        {roles.small === roles.button && <small>SB</small>}
+        {seats[roles.button]}
+        {roles.small !== roles.button && (
+          <>
+            <small>SB</small>
+            {seats[roles.small]}
+          </>
+        )}
+        <small>BB</small>
+        {seats[roles.big]}
+      </button>
+      <button className="hand-btn back" onClick={onPrev} aria-label={`Devolver el botón${where} a la mano anterior`}>
+        <UndoIcon />
+      </button>
+      <button className="hand-btn" onClick={onNext} aria-label={`Pasar el botón${where} a la mano siguiente`}>
+        Pasar
+        <PassIcon />
+      </button>
+    </div>
+  )
+}
+
+/** Ya caben todos en una mesa: se juntan y se sortean los asientos de la mesa final */
+function FinalTableCard({ alive, onSeat }: { alive: string[]; onSeat: (draw: TableDraw) => void }) {
+  const [alerts] = useAlertConfig()
+  const seat = () => {
+    unlockAudio()
+    const [draw] = drawSeats(alive).tables
+    onSeat(draw)
+    if (alerts.muted) return
+    playDealerSound()
+    if (alerts.voice) setTimeout(() => speak(`Mesa final. ${drawSpeech({ tables: [draw] })}`), 700)
+  }
+  return (
+    <section className="card final-table">
+      <div>
+        <h2>Mesa final</h2>
+        <p className="muted">Quedan {alive.length}: juntad las dos mesas en una.</p>
+      </div>
+      <button className="ghost-btn accent" onClick={seat}>
+        <ShuffleIcon />
+        Sortear asientos
+      </button>
+    </section>
   )
 }
 

@@ -242,6 +242,8 @@ const VIBRATION: Record<AlertEvent, number[]> = {
   colorUp: [300, 150, 300, 150, 300, 150, 600],
   warning: [150, 100, 150],
   out: [200, 100, 400],
+  tableMove: [150, 100, 150, 100, 150],
+  finalTable: [400, 150, 400, 150, 400],
   bubble: [500, 200, 500],
   headsUp: [200, 100, 200],
   winner: [200, 100, 200, 100, 800],

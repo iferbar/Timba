@@ -19,6 +19,10 @@ import {
   undoElimination,
   gameBuyIn,
   gamePrizes,
+  gameTables,
+  rebalance,
+  seatFinalTable,
+  tablesFromDraw,
 } from './timer'
 
 const MIN = 60_000
@@ -136,14 +140,14 @@ describe('eliminaciones con nombre', () => {
 describe('moveButton', () => {
   it('pasa el botón al siguiente vivo y lo devuelve', () => {
     const g = { ...newGame(levels, [], 20), players: 3, names: ['Ana', 'Dani', 'Iván'], buttonSeat: 0, out: ['Dani'] }
-    expect(moveButton(g, 1).buttonSeat).toBe(2)
-    expect(moveButton(g, -1).buttonSeat).toBe(2)
-    expect(moveButton(moveButton(g, 1), 1).buttonSeat).toBe(0)
+    expect(moveButton(g, 1).tables![0].buttonSeat).toBe(2)
+    expect(moveButton(g, -1).tables![0].buttonSeat).toBe(2)
+    expect(moveButton(moveButton(g, 1), 1).tables![0].buttonSeat).toBe(0)
   })
 
   it('una partida empezada sin botón lo saca de quién repartió primero', () => {
     const g = { ...newGame(levels, [], 20), players: 3, names: ['Ana', 'Dani', 'Iván'], dealer: 'Dani' }
-    expect(moveButton(g, 1).buttonSeat).toBe(2)
+    expect(moveButton(g, 1).tables![0].buttonSeat).toBe(2)
   })
 
   it('sin sorteo no hay botón que mover', () => {
@@ -159,5 +163,70 @@ describe('premios de la partida', () => {
     expect(gameBuyIn(game)).toBe(5)
     expect(gamePrizes({ ...game, players: 7, buyIn: 10, prizes: [50, 20] })).toEqual([50, 20])
     expect(gamePrizes(game)).toEqual([])
+  })
+})
+
+describe('prórroga sin fin', () => {
+  const chips = [5, 10, 25, 50].map((value) => ({ id: String(value), name: '', color: '#fff', value, quantity: 50 }))
+
+  it('al llegar al último nivel añade otro de prórroga y sigue en marcha', () => {
+    const g = tick(play(newGame(levels, chips, 20), 0), 45 * MIN)
+    expect(g.index).toBe(2)
+    expect(g.levels.length).toBeGreaterThan(3)
+    const g2 = tick(g, 65 * MIN)
+    expect(g2.index).toBe(3)
+    expect(isRunning(g2)).toBe(true)
+    expect(g2.levels[3].overtime).toBe(true)
+    expect(g2.levels[3].bigBlind).toBeGreaterThan(g2.levels[2].bigBlind)
+    expect(g2.levels.length).toBeGreaterThan(4)
+  })
+
+  it('el botón de siguiente nivel nunca se queda sin nivel', () => {
+    let g = newGame(levels, chips, 20)
+    for (let i = 0; i < 10; i++) g = goTo(g, g.index + 1, 0)
+    expect(g.index).toBe(10)
+    expect(g.levels[g.index + 1]).toBeDefined()
+  })
+})
+
+describe('dos mesas en la partida', () => {
+  const a = ['A1', 'A2', 'A3', 'A4', 'A5']
+  const b = ['B1', 'B2', 'B3', 'B4', 'B5']
+  const twoTables = {
+    ...newGame(levels, [], 20),
+    players: 10,
+    names: [...a, ...b],
+    tables: tablesFromDraw([
+      { seats: a, dealer: 'A1' },
+      { seats: b, dealer: 'B3' },
+    ]),
+  }
+
+  it('cada mesa pasa su propio botón', () => {
+    expect(twoTables.tables.map((t) => t.buttonSeat)).toEqual([0, 2])
+    const g = moveButton(twoTables, 1, 1)
+    expect(g.tables!.map((t) => t.buttonSeat)).toEqual([0, 3])
+  })
+
+  it('equilibra cuando una mesa tiene dos más', () => {
+    const g = eliminate(eliminate(twoTables, 'B1'), 'B2')
+    const { game, move } = rebalance(g)
+    expect(move).toEqual({ name: 'A4', from: 0, to: 1 })
+    expect(game.tables![1].seats).toContain('A4')
+    expect(game.tables![0].seats).not.toContain('A4')
+  })
+
+  it('la mesa final junta a los vivos y deshacer devuelve a quien ya no tenía asiento', () => {
+    const g = eliminate(twoTables, 'B1')
+    const final = seatFinalTable(g, { seats: alivePlayers(g), dealer: 'A2' })
+    expect(final.tables).toHaveLength(1)
+    expect(final.tables![0].seats[final.tables![0].buttonSeat]).toBe('A2')
+    const back = undoElimination(final)
+    expect(back.tables![0].seats).toContain('B1')
+  })
+
+  it('las partidas antiguas de una mesa siguen teniendo su botón', () => {
+    const old = { ...newGame(levels, [], 20), players: 3, names: ['Ana', 'Dani', 'Iván'], buttonSeat: 1 }
+    expect(gameTables(old)).toEqual([{ seats: old.names, buttonSeat: 1 }])
   })
 })

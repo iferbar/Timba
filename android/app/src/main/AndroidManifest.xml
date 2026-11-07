@@ -35,4 +35,6 @@
     <!-- Grabar sonidos propios para los avisos (hoja Sonido) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Avisar de la subida de ciegas a su hora con la app en segundo plano (notificaciones locales) -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

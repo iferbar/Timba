@@ -6,6 +6,7 @@ import { useGamePlan } from '../lib/plan'
 import { useBlindConfig } from '../lib/storage'
 import { formatClock, isRunning, remainingMs } from '../lib/timer'
 import type { GameClock } from '../lib/useGameClock'
+import { useNow } from '../lib/useNow'
 import { Chip } from './Chip'
 import { ChevronIcon, MinusIcon, PencilIcon, PlusIcon, UsersIcon } from './Icons'
 
@@ -20,7 +21,8 @@ interface Props {
 export function BlindStructure({ clock, onGoToChips }: Props) {
   const plan = useGamePlan()
   const [config, setConfig] = useBlindConfig()
-  const { game, now } = clock
+  const { game } = clock
+  const now = useNow(game ? isRunning(game) : false)
 
   if (!plan) {
     return <NoPlan onGoToChips={onGoToChips} />

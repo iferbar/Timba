@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blindStructure, payable, type BlindInput } from './blinds'
+import { blindStructure, MAX_LEVELS, nextOvertimeLevel, payable, type BlindInput } from './blinds'
 
 const base: BlindInput = {
   players: 6,
@@ -81,5 +81,50 @@ describe('payable', () => {
   it('sabe si una cantidad se forma con ciertas fichas', () => {
     expect(payable(75, [25, 50])).toBe(true)
     expect(payable(15, [10, 25, 50])).toBe(false)
+  })
+})
+
+describe('curva suave', () => {
+  it('pasadas las primeras ciegas ninguna subida pasa de ×1,6', () => {
+    for (const players of [5, 6, 8, 9, 12, 18]) {
+      for (const durationMinutes of [120, 150, 180, 240]) {
+        for (const levelMinutes of [15, 20, 30]) {
+          const levels = blindStructure({ ...base, players, durationMinutes, levelMinutes })
+          for (let i = 1; i < levels.length; i++) {
+            const prev = levels[i - 1].bigBlind
+            if (prev >= 40) expect(levels[i].bigBlind / prev).toBeLessThanOrEqual(1.6)
+          }
+        }
+      }
+    }
+  })
+
+  it('con el set de 200 y 6 jugadores ya no salta de 150 a 250', () => {
+    const bbs = blindStructure(base).map((l) => l.bigBlind)
+    expect(bbs).not.toContain(250)
+    expect(bbs.slice(-5)).toEqual([150, 200, 300, 400, 600])
+  })
+})
+
+describe('nextOvertimeLevel', () => {
+  it('sigue subiendo con valores que se pagan con las fichas que quedan', () => {
+    let levels = blindStructure(base)
+    for (let i = 0; i < 10; i++) {
+      const next = nextOvertimeLevel(levels, base.chipValues, 20)!
+      const last = levels.at(-1)!
+      expect(next.overtime).toBe(true)
+      expect(next.level).toBe(last.level + 1)
+      expect(next.startMinute).toBe(last.startMinute + 20)
+      expect(next.bigBlind).toBeGreaterThan(last.bigBlind)
+      expect(next.bigBlind / last.bigBlind).toBeLessThanOrEqual(2)
+      // Las de 5, 10 y 25 ya se retiraron: todo en múltiplos de 50
+      expect(next.smallBlind % 50).toBe(0)
+      levels = [...levels, next]
+    }
+  })
+
+  it('para al llegar al tope de niveles', () => {
+    const levels = Array.from({ length: MAX_LEVELS }, (_, i) => ({ ...blindStructure(base)[0], level: i + 1 }))
+    expect(nextOvertimeLevel(levels, base.chipValues, 20)).toBeNull()
   })
 })

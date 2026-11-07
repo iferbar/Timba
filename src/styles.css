@@ -1207,6 +1207,53 @@ input {
   height: 16px;
 }
 
+/* Con dos mesas, una fila por mesa: el número de mesa delante */
+.blinds-hand + .blinds-hand {
+  margin-top: 0;
+}
+
+.hand-table {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Aviso de mesa final: se juntan las mesas y se sortean los asientos */
+.final-table {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-color: var(--gold);
+}
+
+.final-table h2 {
+  color: var(--gold);
+}
+
+.final-table p {
+  margin: 2px 0 0;
+}
+
+.final-table .ghost-btn {
+  flex: none;
+}
+
+/* Sorteo de dos mesas: una debajo de otra con su número */
+.seats-table + .seats-table {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+}
+
+.seats-table h3 {
+  margin: 0 0 4px;
+  text-align: center;
+}
+
 .blinds-main,
 .blinds-next {
   display: flex;
@@ -2421,4 +2468,29 @@ button.seat-name:active {
 
 .invisible {
   visibility: hidden;
+}
+
+/* Copia de seguridad: enlace discreto al pie de Inicio y su hoja */
+.home-backup {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.home-backup svg {
+  width: 18px;
+  height: 18px;
+}
+
+.backup p {
+  margin: 0 0 12px;
+}
+
+.backup-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 8px;
 }

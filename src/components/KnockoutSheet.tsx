@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { GameTable } from '../lib/seats'
 import { CloseIcon } from './Icons'
 import { MAX_AROUND, SeatTable } from './SeatTable'
 
@@ -7,10 +8,9 @@ interface Props {
   alive: string[]
   /** Premio del puesto en el que cae (0 si no cobra) */
   prize: number
-  /** Con asientos sorteados se elige sobre la mesa; si no, en una cuadrícula de nombres */
-  seats?: string[]
+  /** Con asientos sorteados se elige sobre la mesa (o las dos mesas); si no, en una cuadrícula de nombres */
+  tables?: GameTable[]
   out?: string[]
-  buttonSeat?: number
   chipColors?: string[]
   /** Abierta desde la fila del botón: solo para mirar, sin apuntar a nadie */
   viewOnly?: boolean
@@ -20,20 +20,10 @@ interface Props {
 
 /**
  * Hoja "¿Quién cae?": se toca al eliminado y queda en el puesto que toca. Con
- * asientos sorteados es la mesa, así que sirve también para mirar quién se
+ * asientos sorteados son las mesas, así que sirve también para mirar quién se
  * sienta dónde (tocando fuera se cierra sin apuntar nada).
  */
-export function KnockoutSheet({
-  alive,
-  prize,
-  seats,
-  out = [],
-  buttonSeat,
-  chipColors,
-  viewOnly = false,
-  onPick,
-  onClose,
-}: Props) {
+export function KnockoutSheet({ alive, prize, tables, out = [], chipColors, viewOnly = false, onPick, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -46,7 +36,9 @@ export function KnockoutSheet({
   }
   const place = alive.length
   const reward = prize > 0 ? `se lleva ${prize} €` : 'sin premio'
-  const onTable = seats && seats.length <= MAX_AROUND
+  const onTable = tables && tables.every((t) => t.seats.length <= MAX_AROUND)
+  const several = (tables?.length ?? 0) > 1
+  const total = tables?.reduce((n, t) => n + t.seats.length, 0) ?? 0
 
   return (
     <dialog
@@ -58,35 +50,49 @@ export function KnockoutSheet({
     >
       <div className="sheet-body">
         <div className="sheet-head">
-          <h2 id="knockout-title">{viewOnly ? 'Mesa' : '¿Quién cae?'}</h2>
+          <h2 id="knockout-title">{viewOnly ? (several ? 'Mesas' : 'Mesa') : '¿Quién cae?'}</h2>
           <button className="icon-btn" onClick={() => ref.current?.close()} aria-label="Cerrar">
             <CloseIcon />
           </button>
         </div>
         {onTable ? (
           <>
-            <SeatTable
-              seats={seats}
-              out={out}
-              buttonSeat={buttonSeat}
-              chipColors={chipColors}
-              onPick={viewOnly ? undefined : pick}
-              center={
-                viewOnly ? (
-                  <>
-                    <strong>
-                      {alive.length} de {seats.length}
-                    </strong>
-                    <span>en juego</span>
-                  </>
-                ) : (
-                  <>
-                    <strong>{place}º puesto</strong>
-                    <span>{reward}</span>
-                  </>
-                )
-              }
-            />
+            {/* Con dos mesas el puesto va arriba y en el centro de cada una, su número */}
+            {several && (
+              <p className="setup-label">
+                {viewOnly ? `${alive.length} de ${total} en juego` : `Queda en ${place}º puesto · ${reward}`}
+              </p>
+            )}
+            {tables.map((t, i) => (
+              <SeatTable
+                key={i}
+                seats={t.seats}
+                out={out}
+                buttonSeat={t.buttonSeat}
+                chipColors={chipColors}
+                onPick={viewOnly ? undefined : pick}
+                center={
+                  several ? (
+                    <>
+                      <strong>Mesa {i + 1}</strong>
+                      <span>{t.seats.filter((n) => !out.includes(n)).length} jugando</span>
+                    </>
+                  ) : viewOnly ? (
+                    <>
+                      <strong>
+                        {alive.length} de {t.seats.length}
+                      </strong>
+                      <span>en juego</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{place}º puesto</strong>
+                      <span>{reward}</span>
+                    </>
+                  )
+                }
+              />
+            ))}
             <p className="muted center">
               {viewOnly
                 ? 'Para apuntar quién cae, usa el − de «Quedan».'

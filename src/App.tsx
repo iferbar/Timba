@@ -8,7 +8,8 @@ import { SoundSettings } from './components/SoundSettings'
 import { Timer } from './components/Timer'
 import { loadCustomSounds, loadLibrarySounds } from './lib/sounds'
 import { useAlertConfig } from './lib/storage'
-import { formatClock, isRunning, remainingMs } from './lib/timer'
+import { LiveClock } from './components/LiveClock'
+import { isRunning } from './lib/timer'
 import { useGameClock } from './lib/useGameClock'
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -21,7 +22,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 export function App() {
   const [tab, setTab] = useState<Tab>('inicio')
   const clock = useGameClock()
-  const { game, now } = clock
+  const { game } = clock
   const [alerts] = useAlertConfig()
   const [soundOpen, setSoundOpen] = useState(false)
 
@@ -45,7 +46,9 @@ export function App() {
           {game && tab !== 'reloj' && tab !== 'inicio' && (
             <button className="mini-clock" onClick={() => setTab('reloj')}>
               {game.levels[game.index].smallBlind}/{game.levels[game.index].bigBlind}
-              <strong className={isRunning(game) ? '' : 'paused'}>{formatClock(remainingMs(game, now))}</strong>
+              <strong className={isRunning(game) ? '' : 'paused'}>
+                <LiveClock game={game} />
+              </strong>
             </button>
           )}
           {tab !== 'inicio' && (

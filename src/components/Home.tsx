@@ -3,10 +3,12 @@ import { clampPlayers, distribute, MAX_PLAYERS, MIN_PLAYERS, sortedChips, target
 import { formatNumber } from '../lib/format'
 import { useGamePlan } from '../lib/plan'
 import { useBlindConfig, useChipConfig, useRoster } from '../lib/storage'
-import { formatClock, isRunning, remainingMs } from '../lib/timer'
+import { isRunning } from '../lib/timer'
 import type { GameClock } from '../lib/useGameClock'
 import { Chip } from './Chip'
-import { ChevronIcon, ClockIcon, MinusIcon, PlayIcon, PlusIcon, UsersIcon } from './Icons'
+import { LiveClock } from './LiveClock'
+import { BackupSheet } from './BackupSheet'
+import { ChevronIcon, ClockIcon, MinusIcon, PlayIcon, PlusIcon, SaveIcon, UsersIcon } from './Icons'
 import { PlayersSheet } from './PlayersSheet'
 
 const ChipScene = lazy(() => import('./ChipScene'))
@@ -24,7 +26,8 @@ export function Home({ clock, onNavigate }: Props) {
   const [blindConfig] = useBlindConfig()
   const [roster] = useRoster()
   const [naming, setNaming] = useState(false)
-  const { game, now } = clock
+  const [backingUp, setBackingUp] = useState(false)
+  const { game } = clock
 
   const set = chipConfig.sets.find((s) => s.id === chipConfig.selectedSetId) ?? chipConfig.sets[0]
   const chips = set ? sortedChips(set) : []
@@ -63,7 +66,7 @@ export function Home({ clock, onNavigate }: Props) {
             {game && level && (
               <small>
                 Nivel {level.level} · {level.smallBlind}/{level.bigBlind} ·{' '}
-                {isRunning(game) ? formatClock(remainingMs(game, now)) : 'en pausa'}
+                {isRunning(game) ? <LiveClock game={game} /> : 'en pausa'}
               </small>
             )}
           </span>
@@ -153,8 +156,14 @@ export function Home({ clock, onNavigate }: Props) {
             <ChevronIcon />
           </button>
         </section>
+
+        <button className="link home-backup" onClick={() => setBackingUp(true)}>
+          <SaveIcon />
+          Copia de seguridad
+        </button>
       </div>
       {naming && <PlayersSheet onClose={() => setNaming(false)} />}
+      {backingUp && <BackupSheet onClose={() => setBackingUp(false)} />}
     </div>
   )
 }

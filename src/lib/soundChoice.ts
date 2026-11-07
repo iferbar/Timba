@@ -11,6 +11,8 @@ export const SYNTH_SOUND: Record<AlertEvent, string> = {
   colorUp: 'chips-arpeggio',
   warning: 'double-bell',
   out: 'farewell',
+  tableMove: 'desk-bell',
+  finalTable: 'gong',
   bubble: 'low-horn',
   headsUp: 'chips-two-bells',
   winner: 'fanfare',

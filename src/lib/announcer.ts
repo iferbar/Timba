@@ -3,17 +3,30 @@ import type { BlindLevel } from './blinds'
 import { BUY_IN } from './prizes'
 
 /** Momentos de la partida que se avisan */
-export type AlertEvent = 'level' | 'colorUp' | 'warning' | 'out' | 'bubble' | 'headsUp' | 'winner'
+export type AlertEvent =
+  | 'level'
+  | 'colorUp'
+  | 'warning'
+  | 'out'
+  | 'tableMove'
+  | 'finalTable'
+  | 'bubble'
+  | 'headsUp'
+  | 'winner'
 
 export const ALERT_EVENTS: { event: AlertEvent; label: string }[] = [
   { event: 'level', label: 'Suben las ciegas' },
   { event: 'colorUp', label: 'Suben con color-up' },
   { event: 'warning', label: 'Aviso antes de subir' },
   { event: 'out', label: 'Eliminación' },
+  { event: 'tableMove', label: 'Cambio de mesa' },
+  { event: 'finalTable', label: 'Mesa final' },
   { event: 'bubble', label: 'Burbuja' },
   { event: 'headsUp', label: 'Mano a mano' },
   { event: 'winner', label: 'Ganador' },
 ]
+
+export const FINAL_TABLE_SPEECH = 'Mesa final. Juntad las mesas y sortead los asientos.'
 
 /** Lo que dice la voz al subir de nivel. Los números van sin puntos para que se lean bien */
 export function levelSpeech(level: BlindLevel): string {
@@ -126,11 +139,30 @@ export interface Banner {
 }
 
 let banner: Banner | null = null
+/** Carteles que esperan a que se quite el de ahora (p. ej. el cambio de mesa tras un adiós) */
+let queue: Banner[] = []
 const bannerListeners = new Set<() => void>()
 
-export function showBanner(next: Banner | null) {
+function setBanner(next: Banner | null) {
   banner = next
   bannerListeners.forEach((notify) => notify())
+}
+
+/** Pone un cartel ya (y olvida los que esperaban); null lo quita todo */
+export function showBanner(next: Banner | null) {
+  queue = []
+  setBanner(next)
+}
+
+/** Pone el cartel cuando se quite el que hay (o ya, si no hay ninguno) */
+export function queueBanner(next: Banner) {
+  if (banner) queue.push(next)
+  else setBanner(next)
+}
+
+/** Quita el cartel de ahora y enseña el siguiente que esperaba, si hay */
+export function dismissBanner() {
+  setBanner(queue.shift() ?? null)
 }
 
 export function useBanner(): Banner | null {

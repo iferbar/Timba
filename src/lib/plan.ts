@@ -2,7 +2,7 @@ import { blindStructure, type BlindLevel } from './blinds'
 import { distribute, sortedChips, targetStackFor, type ChipColor, type ChipSet } from './chips'
 import { prizePlan } from './prizes'
 import { gameNames } from './roster'
-import { drawMatches } from './seats'
+import { drawMatches, drawNames, type TableDraw } from './seats'
 import { useBlindConfig, useChipConfig, usePrizeConfig, useRoster } from './storage'
 
 export interface GamePlan {
@@ -12,8 +12,8 @@ export interface GamePlan {
   players: number
   /** Nombres de los que juegan, si están marcados todos; con sorteo, en el orden de la mesa */
   names?: string[]
-  /** Quién empieza con el botón, si se ha sorteado */
-  dealer?: string
+  /** Mesas sorteadas (una, o dos si son más de 9), con quién empieza con el botón en cada una */
+  tables?: TableDraw[]
   stack: number
   /** Buy-in en euros y premios del 1º al último premiado */
   buyIn: number
@@ -38,7 +38,7 @@ export function useGamePlan(): GamePlan | null {
   const namesFor = () => {
     const names = gameNames(roster, chipConfig.players)
     if (!names) return {}
-    return drawMatches(roster.draw, names) ? { names: roster.draw.seats, dealer: roster.draw.dealer } : { names }
+    return drawMatches(roster.draw, names) ? { names: drawNames(roster.draw), tables: roster.draw.tables } : { names }
   }
 
   const chips = sortedChips(set)

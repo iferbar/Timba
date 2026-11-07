@@ -1,7 +1,7 @@
-import type { BlindLevel } from './blinds'
+import { nextOvertimeLevel, type BlindLevel } from './blinds'
 import type { ChipColor } from './chips'
 import { BUY_IN, prizes } from './prizes'
-import { moveButtonSeat } from './seats'
+import { applyMove, balanceMove, MAX_PER_TABLE, moveButtonSeat, type GameTable, type TableDraw, type TableMove } from './seats'
 
 /**
  * Estado de una partida en curso. El tiempo se guarda como marcas de reloj
@@ -27,9 +27,11 @@ export interface Game {
   names?: string[]
   /** Eliminados con nombre por orden de caída: el primero acabó el último */
   out?: string[]
-  /** Quién empezó con el botón (si se sortearon los asientos; names va en el orden de la mesa) */
+  /** Mesas con sus asientos y su botón (si se sortearon los asientos); con mesa final, una */
+  tables?: GameTable[]
+  /** Partidas antiguas de una mesa: quién empezó con el botón (names va en el orden de la mesa) */
   dealer?: string
-  /** Asiento (índice en names) que lleva el botón en esta mano */
+  /** Partidas antiguas de una mesa: asiento (índice en names) que lleva el botón */
   buttonSeat?: number
   /** Buy-in y premios al empezar (partidas guardadas antes no los tienen: 5 € y el reparto escalonado) */
   buyIn?: number
@@ -66,29 +68,51 @@ export function pause(game: Game, now: number): Game {
   return { ...game, endsAt: null, remaining: Math.max(0, game.endsAt - now) }
 }
 
-/** Avanza los niveles que hayan terminado. Si se acaba el último, se queda a 0. */
+/**
+ * Deja siempre un nivel por delante del actual: al llegar al último se añade
+ * otro de prórroga, así la partida nunca se queda parada (hasta MAX_LEVELS).
+ */
+export function withLevelAhead(game: Game, index = game.index): Game {
+  let levels = game.levels
+  while (index >= levels.length - 1) {
+    const extra = nextOvertimeLevel(
+      levels,
+      game.chips.map((c) => c.value),
+      game.levelMs / 60_000,
+    )
+    if (!extra) break
+    levels = [...levels, extra]
+  }
+  return levels === game.levels ? game : { ...game, levels }
+}
+
+/** Avanza los niveles que hayan terminado. Si se acaba el último posible, se queda a 0. */
 export function tick(game: Game, now: number): Game {
   if (game.endsAt === null || now < game.endsAt) return game
   let { index, endsAt } = game
-  const last = game.levels.length - 1
-  while (now >= endsAt && index < last) {
+  let next = game
+  while (now >= endsAt) {
+    next = withLevelAhead(next, index)
+    if (index >= next.levels.length - 1) break
     index++
     endsAt += game.levelMs
   }
-  if (now >= endsAt) return { ...game, index, endsAt: null, remaining: 0 }
-  return { ...game, index, endsAt }
+  next = withLevelAhead(next, index)
+  if (now >= endsAt) return { ...next, index, endsAt: null, remaining: 0 }
+  return { ...next, index, endsAt }
 }
 
 /** Salta a un nivel con el tiempo completo, sin cambiar si estaba en marcha */
 export function goTo(game: Game, index: number, now: number): Game {
-  const i = Math.min(Math.max(index, 0), game.levels.length - 1)
+  const next = withLevelAhead(game, Math.max(index - 1, 0))
+  const i = Math.min(Math.max(index, 0), next.levels.length - 1)
   const running = isRunning(game)
-  return {
-    ...game,
+  return withLevelAhead({
+    ...next,
     index: i,
     endsAt: running ? now + game.levelMs : null,
     remaining: game.levelMs,
-  }
+  })
 }
 
 export function playersLeft(game: Game): number | undefined {
@@ -115,11 +139,22 @@ export function eliminate(game: Game, name: string): Game {
   return { ...game, out, left: game.players - out.length }
 }
 
-/** Devuelve a la partida al último eliminado (por si se apuntó mal) */
+/**
+ * Devuelve a la partida al último eliminado (por si se apuntó mal). Si ya no
+ * tiene asiento (se juntaron las mesas tras caer él), se sienta en la mesa con
+ * menos gente.
+ */
 export function undoElimination(game: Game): Game {
   if (!game.players || !game.out?.length) return game
+  const back = game.out.at(-1)!
   const out = game.out.slice(0, -1)
-  return { ...game, out, left: game.players - out.length }
+  let tables = game.tables
+  if (tables && back && !tables.some((t) => t.seats.includes(back))) {
+    const alive = tables.map((t) => t.seats.filter((n) => !out.includes(n)).length)
+    const to = alive.indexOf(Math.min(...alive))
+    tables = tables.map((t, i) => (i === to ? { ...t, seats: [...t.seats, back] } : t))
+  }
+  return { ...game, out, left: game.players - out.length, ...(tables && { tables }) }
 }
 
 /** Quién ha acabado en cada puesto ya decidido (1 = ganador) */
@@ -133,21 +168,49 @@ export function finishers(game: Game): Map<number, string> {
   return places
 }
 
-/**
- * Asiento del botón en esta mano, o undefined si no se sortearon los asientos.
- * Las partidas empezadas antes de llevar el botón lo sacan de quién repartió primero.
- */
-export function buttonSeatOf(game: Game): number | undefined {
-  if (game.buttonSeat !== undefined) return game.buttonSeat
-  const seat = game.dealer ? (game.names?.indexOf(game.dealer) ?? -1) : -1
-  return seat >= 0 ? seat : undefined
+/** Mesas de la partida a partir de lo que se sorteó antes de empezar */
+export function tablesFromDraw(tables: TableDraw[]): GameTable[] {
+  return tables.map((t) => ({ seats: t.seats, buttonSeat: Math.max(0, t.seats.indexOf(t.dealer)) }))
 }
 
-/** Pasa el botón a la mano siguiente (step -1: lo devuelve si se tocó de más) */
-export function moveButton(game: Game, step: 1 | -1): Game {
-  const seat = buttonSeatOf(game)
-  if (!game.names || seat === undefined) return game
-  return { ...game, buttonSeat: moveButtonSeat(game.names, game.out ?? [], seat, step) }
+/**
+ * Mesas con su botón, o undefined si no se sortearon los asientos. Las
+ * partidas de una mesa empezadas con versiones antiguas las sacan de names y
+ * del botón (o de quién repartió primero).
+ */
+export function gameTables(game: Game): GameTable[] | undefined {
+  if (game.tables) return game.tables
+  if (!game.names) return undefined
+  const seat = game.buttonSeat ?? (game.dealer ? game.names.indexOf(game.dealer) : -1)
+  return seat >= 0 ? [{ seats: game.names, buttonSeat: seat }] : undefined
+}
+
+/** Pasa el botón de una mesa a la mano siguiente (step -1: lo devuelve si se tocó de más) */
+export function moveButton(game: Game, step: 1 | -1, table = 0): Game {
+  const tables = gameTables(game)
+  if (!tables?.[table]) return game
+  const out = game.out ?? []
+  return {
+    ...game,
+    tables: tables.map((t, i) =>
+      i === table ? { ...t, buttonSeat: moveButtonSeat(t.seats, out, t.buttonSeat, step) } : t,
+    ),
+  }
+}
+
+/** Con dos mesas, equilibra si una tiene dos o más jugadores que la otra (y dice quién se ha cambiado) */
+export function rebalance(game: Game): { game: Game; move: TableMove | null } {
+  const tables = gameTables(game)
+  const out = game.out ?? []
+  const move = tables && balanceMove(tables, out)
+  if (!tables || !move) return { game, move: null }
+  return { game: { ...game, tables: applyMove(tables, out, move) }, move }
+}
+
+/** Junta las mesas en la mesa final con el sorteo de los que quedan */
+export function seatFinalTable(game: Game, draw: TableDraw): Game {
+  if (draw.seats.length > MAX_PER_TABLE) return game
+  return { ...game, tables: tablesFromDraw([draw]) }
 }
 
 export function elapsedMs(game: Game, now: number): number {

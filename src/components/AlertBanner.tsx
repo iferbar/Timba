@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { showBanner, useBanner } from '../lib/announcer'
+import { dismissBanner, useBanner } from '../lib/announcer'
 import { Chip } from './Chip'
 
 /** Lo que tarda en quitarse solo el cartel */
@@ -15,13 +15,13 @@ export function AlertBanner() {
 
   useEffect(() => {
     if (!banner) return
-    const id = setTimeout(() => showBanner(null), BANNER_MS)
+    const id = setTimeout(dismissBanner, BANNER_MS)
     return () => clearTimeout(id)
   }, [banner])
 
   if (!banner) return null
   return (
-    <button className={`alert-banner ${banner.event} ${banner.name ? 'names' : ''}`} onClick={() => showBanner(null)} aria-live="assertive">
+    <button className={`alert-banner ${banner.event} ${banner.name ? 'names' : ''}`} onClick={dismissBanner} aria-live="assertive">
       <span className="alert-title">{banner.title}</span>
       {banner.big && <strong className="alert-big">{banner.big}</strong>}
       {banner.subtitle && <span className="alert-subtitle">{banner.subtitle}</span>}
