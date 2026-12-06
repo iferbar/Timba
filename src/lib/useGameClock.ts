@@ -126,6 +126,7 @@ export function useGameClock() {
         ...newGame(plan.levels, plan.chips, plan.levelMinutes),
         players: plan.players,
         stack: plan.stack,
+        startCounts: plan.startCounts,
         buyIn: plan.buyIn,
         prizes: plan.prizes,
         names: plan.names,
@@ -202,6 +203,9 @@ export function useGameClock() {
         return playersLeft(next) === 1 ? pause(next, t) : next
       })
     },
+    /** Guarda lo contado en "Mi stack" (null: vuelve al stack inicial) */
+    setMyStack: (counts: Record<string, number> | null) =>
+      update((g) => ({ ...g, myStack: counts ?? undefined })),
     undoElimination: () => update((g) => undoElimination(g)),
     nextHand: (table = 0) => update((g) => moveButton(g, 1, table)),
     prevHand: (table = 0) => update((g) => moveButton(g, -1, table)),

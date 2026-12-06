@@ -962,6 +962,15 @@ input {
   white-space: nowrap;
 }
 
+/* Modo de stack con el número que sale debajo */
+.pills.even .pill small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
 .color-ups {
   list-style: none;
   margin: 0;
@@ -2470,18 +2479,17 @@ button.seat-name:active {
   visibility: hidden;
 }
 
-/* Copia de seguridad: enlace discreto al pie de Inicio y su hoja */
-.home-backup {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
+/* Ajustes: secciones con su título, separadas por una línea */
+.settings-section + .settings-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--card-border);
 }
 
-.home-backup svg {
-  width: 18px;
-  height: 18px;
+.settings-section h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: var(--gold);
 }
 
 .backup p {
@@ -2493,4 +2501,20 @@ button.seat-name:active {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-bottom: 8px;
+}
+
+/* Mi stack: lo ganado o perdido desde el stack inicial */
+.stack-total .stack-up,
+.stack-total .stack-down {
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stack-total .stack-up {
+  color: var(--gold);
+}
+
+.stack-total .stack-down {
+  color: var(--danger);
 }

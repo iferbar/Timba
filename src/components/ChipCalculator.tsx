@@ -20,10 +20,11 @@ import { SetEditor } from './SetEditor'
 /** Por debajo de esto la partida va demasiado rápida (ver CLAUDE.md: 30–50 BB) */
 const MIN_BB = 30
 
+// Cada modo dice el stack que sale con este set y estos jugadores (ver targetStackFor)
 const MODES: { mode: Exclude<StackMode, 'custom'>; label: string }[] = [
-  { mode: 'corto', label: `Corto · ${STACK_BB.corto}` },
-  { mode: 'normal', label: `Normal · ${STACK_BB.normal}` },
-  { mode: 'largo', label: `Largo · ${STACK_BB.largo}` },
+  { mode: 'corto', label: 'Corto' },
+  { mode: 'normal', label: 'Normal' },
+  { mode: 'largo', label: 'Largo' },
 ]
 
 export function ChipCalculator() {
@@ -51,13 +52,13 @@ export function ChipCalculator() {
   }
 
   const chips = sortedChips(set)
-  const target = targetStackFor(set, config.stackMode, config.customStack)
+  const target = targetStackFor(set, config.stackMode, config.customStack, config.players)
   const result = distribute(set, config.players, target)
   const setPlayers = (players: number) => setConfig((c) => ({ ...c, players: clampPlayers(players) }))
   // Con muchos jugadores el set no da para más: los modos que repiten el
   // stack del anterior no cambiarían nada, así que se desactivan
   const modeStacks = MODES.map(({ mode }) => {
-    const r = distribute(set, config.players, targetStackFor(set, mode, config.customStack))
+    const r = distribute(set, config.players, targetStackFor(set, mode, config.customStack, config.players))
     return r.ok ? r.distribution.stack : null
   })
   const maxed = modeStacks.map((stack, i) => i > 0 && stack !== null && stack === modeStacks[i - 1])
@@ -188,12 +189,14 @@ export function ChipCalculator() {
               disabled={maxed[i] && config.stackMode !== mode}
             >
               {label}
+              {modeStacks[i] !== null && <small>{formatNumber(modeStacks[i]!)}</small>}
             </button>
           ))}
         </div>
         <p className="muted">
-          En ciegas grandes. Recomendado 30–50 para 2–3 h.
-          {maxBigBlinds !== null && ` Con ${config.players} jugadores este set da como mucho ${maxBigBlinds}.`}
+          Al menos {STACK_BB.corto}–{STACK_BB.largo} ciegas grandes; si el set da para más, se reparte más y las
+          ciegas suben al ritmo del stack.
+          {maxBigBlinds !== null && ` Con ${config.players} jugadores este set da como mucho ${maxBigBlinds} ciegas grandes.`}
         </p>
       </section>
 

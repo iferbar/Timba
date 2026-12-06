@@ -14,7 +14,7 @@ describe('distribute', () => {
   it('reparte de forma escalonada: siempre menos fichas cuanto más alto el valor', () => {
     for (let players = 2; players <= 10; players++) {
       for (const mode of ['corto', 'normal', 'largo'] as const) {
-        const d = counts(players, targetStackFor(set200, mode, 0))
+        const d = counts(players, targetStackFor(set200, mode, 0, players))
         const c = d.perPlayer.map((p) => p.count)
         for (let i = 1; i < c.length; i++) expect(c[i]).toBeLessThan(c[i - 1])
       }
@@ -23,7 +23,7 @@ describe('distribute', () => {
 
   it('nunca reparte más fichas de las que tiene el set', () => {
     for (let players = 2; players <= 10; players++) {
-      const d = counts(players, targetStackFor(set200, 'largo', 0))
+      const d = counts(players, targetStackFor(set200, 'largo', 0, players))
       for (const b of d.bank) expect(b.count).toBeGreaterThanOrEqual(0)
     }
   })
@@ -40,8 +40,8 @@ describe('distribute', () => {
   })
 
   it('el stack largo es mayor que el corto', () => {
-    const short = counts(6, targetStackFor(set200, 'corto', 0))
-    const long = counts(6, targetStackFor(set200, 'largo', 0))
+    const short = counts(6, targetStackFor(set200, 'corto', 0, 6))
+    const long = counts(6, targetStackFor(set200, 'largo', 0, 6))
     expect(long.stack).toBeGreaterThan(short.stack)
   })
 
@@ -58,5 +58,33 @@ describe('distribute', () => {
     const r = distribute(set, 6, 400)
     if (!r.ok) throw new Error(r.reason)
     expect(r.distribution.perPlayer.at(-1)!.count).toBe(0)
+  })
+})
+
+describe('stacks de serie según el set', () => {
+  const hector = DEFAULT_SETS.find((s) => s.id === 'set-500-hector')!
+
+  it('con el Set 200 son 30, 40 y 60 ciegas grandes, como siempre', () => {
+    expect(targetStackFor(set200, 'corto', 0, 6)).toBe(300)
+    expect(targetStackFor(set200, 'normal', 0, 6)).toBe(400)
+    expect(targetStackFor(set200, 'largo', 0, 6)).toBe(600)
+  })
+
+  it('un set grande reparte una parte de lo que vale por jugador y usa sus fichas altas', () => {
+    const stacks = (['corto', 'normal', 'largo'] as const).map((mode) => {
+      const r = distribute(hector, 8, targetStackFor(hector, mode, 0, 8))
+      if (!r.ok) throw new Error(r.reason)
+      return r.distribution
+    })
+    expect(stacks[1].stack).toBeGreaterThan(2000)
+    expect(stacks[0].stack).toBeLessThan(stacks[1].stack)
+    expect(stacks[1].stack).toBeLessThan(stacks[2].stack)
+    // En normal y largo ya entran las negras de 500
+    expect(stacks[2].perPlayer.at(-1)!.count).toBeGreaterThan(0)
+    for (const d of stacks) for (const b of d.bank) expect(b.count).toBeGreaterThanOrEqual(0)
+  })
+
+  it('el stack a mano no cambia', () => {
+    expect(targetStackFor(hector, 'custom', 3000, 8)).toBe(3000)
   })
 })

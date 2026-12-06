@@ -21,6 +21,10 @@ export interface Game {
   /** Jugadores y stack con los que empezó (opcionales: partidas guardadas antes no los tienen) */
   players?: number
   stack?: number
+  /** Fichas de cada color (id → cuántas) que recibió cada jugador al empezar */
+  startCounts?: Record<string, number>
+  /** Lo último contado en "Mi stack" en este móvil; sin contar, el stack inicial */
+  myStack?: Record<string, number>
   /** Jugadores que siguen vivos; sin apuntar eliminaciones, todos */
   left?: number
   /** Nombres de los jugadores (opcionales: sin nombres solo se cuentan) */

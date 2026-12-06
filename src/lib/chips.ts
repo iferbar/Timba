@@ -72,9 +72,31 @@ export function bigBlindFor(set: ChipSet): number {
   return smallest ? smallest.value * 2 : 0
 }
 
-export function targetStackFor(set: ChipSet, mode: StackMode, customStack: number): number {
+/**
+ * Parte del valor del set que le toca a cada jugador en cada modo; lo que no
+ * se reparte queda de banca (cambio y color-up).
+ */
+export const STACK_SHARE: Record<Exclude<StackMode, 'custom'>, number> = {
+  corto: 0.3,
+  normal: 0.45,
+  largo: 0.6,
+}
+
+export function setValue(set: ChipSet): number {
+  return sortedChips(set).reduce((sum, c) => sum + c.value * c.quantity, 0)
+}
+
+/**
+ * Stack objetivo de cada modo: al menos sus ciegas grandes (30, 40 o 60 de la
+ * ficha más baja) y, si el set da para más, una parte de lo que vale el set
+ * por jugador. Así un set grande (p. ej. 500 fichas hasta 500) no se queda en
+ * 800 sin usar las fichas altas; con el Set 200 sale lo mismo que antes.
+ */
+export function targetStackFor(set: ChipSet, mode: StackMode, customStack: number, players: number): number {
   if (mode === 'custom') return customStack
-  return bigBlindFor(set) * STACK_BB[mode]
+  const byBlinds = bigBlindFor(set) * STACK_BB[mode]
+  const byShare = players > 0 ? (setValue(set) / players) * STACK_SHARE[mode] : 0
+  return Math.max(byBlinds, Math.round(byShare))
 }
 
 /**

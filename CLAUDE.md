@@ -23,7 +23,7 @@ App personal para organizar partidas de poker (torneo) entre amigos. Todo se usa
 - Escalonado: cuanto más alto el valor, **menos fichas** de ese color por jugador (nunca el mismo número de todas).
 - Suficientes fichas pequeñas para pagar las primeras rondas de ciegas sin pedir cambio (~8–10 de la más baja si el set lo permite).
 - Lo que sobra del set queda como **banca** para dar cambio y para retirar las fichas pequeñas más adelante (color-up); conviene que sobren fichas grandes.
-- Stack inicial orientativo: 30–50 ciegas grandes, para partidas de 2–3 h con niveles de 20 min.
+- Stack inicial orientativo: 30–50 ciegas grandes, para partidas de 2–3 h con niveles de 20 min. Con sets grandes se reparte más (corto/normal/largo = 30/45/60 % de lo que vale el set por jugador, nunca menos de 30/40/60 ciegas grandes) y las ciegas suben al ritmo del stack.
 
 ## Sets de fichas
 
@@ -32,7 +32,9 @@ Los sets son editables en la app (cada uno trae uno distinto y los valores puede
 - **Set 200 pc**: 4 colores, 50 fichas de cada uno
   - Blanca 5 · Roja 10 · Verde 25 · Azul 50
   - Valor total del set: 4.500
-- **Set 2**: pendiente (colores, cantidades y valores por confirmar).
+- **Set 500 Héctor**: 5 colores, 500 fichas
+  - Roja 10 ×150 · Morada 20 ×100 · Verde 50 ×100 · Gris 100 ×100 · Negra 500 ×50
+  - Valor total del set: 43.500
 
 ## Stack técnico
 
@@ -47,7 +49,7 @@ Los sets son editables en la app (cada uno trae uno distinto y los valores puede
 - `npm test`: tests (Vitest)
 - `npm run build`: comprobación de tipos y build de producción
 - `npm run android:sync`: build + copiar al proyecto Android (`android/`). Hay que ejecutarlo tras cada cambio antes de recompilar el APK
-- `npm run android:open` / `npm run android:apk`: abrir en Android Studio / compilar el APK de debug (necesita `JAVA_HOME` apuntando al JBR de Android Studio). Guía completa en `ANDROID.md`
+- `npm run android:open` / `npm run android:apk`: abrir en Android Studio / compilar el APK de debug (necesita `JAVA_HOME` apuntando al JBR de Android Studio, `C:Program FilesAndroidAndroid Studiojbr`). Guía completa en `ANDROID.md`. Hay un emulador (AVD `Medium_Phone_API_37.0`) para probar lo nativo
 
 ## Android (Capacitor 8)
 
@@ -60,21 +62,22 @@ Los sets son editables en la app (cada uno trae uno distinto y los valores puede
 ## Estructura
 
 - `src/lib/chips.ts`: algoritmo de reparto de fichas (lógica pura, con tests en `chips.test.ts`)
-- `src/lib/blinds.ts`: estructura de ciegas (curva exponencial como Pokersoup: al llegar a la duración objetivo, ciega grande ≈ fichas totales / 12; valores redondeados a cantidades pagables, elegidos con programación dinámica para que las subidas sean parecidas y ninguna pase de ×1,6 tras las primeras; avisos de color-up, juntando los que caerían en niveles seguidos). `nextOvertimeLevel` añade niveles de prórroga sin fin (hasta `MAX_LEVELS`); `withLevelAhead` en `timer.ts` deja siempre uno por delante. Tests en `blinds.test.ts`
+- `src/lib/blinds.ts`: estructura de ciegas (curva exponencial como Pokersoup: al llegar a la duración objetivo, ciega grande ≈ fichas totales / 12; valores redondeados a cantidades pagables, elegidos con programación dinámica para que las subidas sean parecidas y, si hay valor pagable entre medias, ninguna pase de ×1,6 tras las primeras (es una penalización, no un tope: como tope duro cortaba la estructura en 6 niveles con fichas pequeñas de 1, 10, 20 o 100; y si el stack es tan profundo que la duración pide subir más deprisa, se permite hasta ×2, para que 2 h y 2 h 30 no den lo mismo); avisos de color-up, juntando los que caerían en niveles seguidos). `nextOvertimeLevel` añade niveles de prórroga sin fin (hasta `MAX_LEVELS`); `withLevelAhead` en `timer.ts` deja siempre uno por delante. Tests en `blinds.test.ts`
 - `src/lib/prizes.ts`: reparto del bote (`prizes(jugadores, buyIn, premiados)`, escalonado) y `prizePlan` (lo cambiado en la hoja Premios, `PrizeSheet.tsx` desde el lápiz de la tarjeta Premios del Reloj antes de empezar, si cuadra con el bote; guardado en `usePrizeConfig`). Al empezar, buy-in y premios se copian a la partida (`gamePrizes`, `gameBuyIn` en `timer.ts`). Tests en `prizes.test.ts`
-- `src/lib/stackCount.ts`: contar un stack por colores, ciegas grandes y cambio del color-up. Lo usa la hoja "Mi stack" del Reloj (`StackCounter.tsx`, un `<dialog>` nativo que no guarda nada). Tests en `stackCount.test.ts`
+- `src/lib/stackCount.ts`: contar un stack por colores, ciegas grandes y cambio del color-up. Lo usa la hoja "Mi stack" del Reloj (`StackCounter.tsx`): empieza con el stack inicial por colores (`Game.startCounts`) y lo contado se guarda con la partida (`Game.myStack`), con lo ganado o perdido desde el inicio. Tests en `stackCount.test.ts`
 - `src/lib/format.ts`: `formatNumber` (punto de miles siempre, "4.500"); usarlo en vez de `toLocaleString`
 - `src/lib/plan.ts`: `useGamePlan()`, la partida configurada (fichas + ciegas) que usan Ciegas y Reloj
 - `src/lib/timer.ts`: lógica pura del cronómetro, basada en marcas de reloj (`endsAt`) para sobrevivir a pantalla bloqueada y recargas; guarda también los jugadores que quedan (eliminaciones apuntadas en el Reloj) y, si la partida tiene nombres, quién cayó y en qué orden (`eliminate`, `finishers`), y las mesas con su botón (`Game.tables`, `gameTables`, `rebalance`, `seatFinalTable`). Tests en `timer.test.ts`
 - `src/lib/useGameClock.ts`: reloj de la partida a nivel de App (avanza niveles y avisa aunque se esté en otra pestaña). No guarda la hora en estado de React: lo que pinta el tiempo usa `useNow` (`src/lib/useNow.ts`, o `LiveClock.tsx`) para no redibujar toda la app con cada tic
-- `src/lib/notifications.ts`: en el APK, al ir a segundo plano programa notificaciones locales de las próximas subidas (y su aviso previo) y al volver las borra (`@capacitor/local-notifications` y `@capacitor/app`). Tests en `notifications.test.ts`
-- `src/lib/backup.ts`: copia de seguridad en JSON (configuración de localStorage salvo la partida en curso, y sonidos propios como data URL). Hoja `BackupSheet.tsx` desde Inicio; en el APK se comparte con `@capacitor/filesystem` + `@capacitor/share`. Tests en `backup.test.ts`
+- `src/lib/notifications.ts`: en el APK, al ir a segundo plano programa notificaciones locales de las próximas subidas (y su aviso previo) y pone la notificación fija del reloj; al volver lo quita todo (`@capacitor/local-notifications` y `@capacitor/app`). Tests en `notifications.test.ts`
+- `src/lib/gameStatus.ts`: notificación fija con nivel, ciegas y cuenta atrás (`statusSegments`, nivel a nivel). La pinta un plugin nativo propio, `GameStatus.java` + `GameStatusPlugin.java` en `android/app/src/main/java/com/timba/poker` (registrado en `MainActivity`): cronómetro de Android en cuenta atrás y una alarma que la cambia al acabar cada nivel, sin que la app esté despierta. Canal silencioso `timba-reloj`; icono `ic_stat_timba`. Tests en `gameStatus.test.ts`
+- `src/lib/backup.ts`: copia de seguridad en JSON (configuración de localStorage salvo la partida en curso, y sonidos propios como data URL). Sección `BackupSection.tsx` de Ajustes; en el APK se comparte con `@capacitor/filesystem` + `@capacitor/share`. Tests en `backup.test.ts`
 - `src/lib/alerts.ts`: contexto de Web Audio, vibración y Wake Lock
 - `src/lib/announcer.ts`: momentos que se avisan (subida, color-up, aviso previo, eliminación, burbuja, mano a mano, ganador), textos de la voz (con nombres, `knockout()` despide al eliminado con su puesto y premio; se elige en `KnockoutSheet.tsx`) y el cartel a pantalla completa (`AlertBanner.tsx`). Tests en `announcer.test.ts`
 - `src/lib/quips.ts`: remates graciosos que la voz añade al azar tras cada frase (sin repetir el anterior; los que piden un nombre solo salen con nombres). Se apagan en Sonido (`AlertConfig.quips`). Lista también en `FRASES.md`, plantilla para cambiar frases. Tests en `quips.test.ts`
 - `src/lib/soundChoice.ts`: qué sonido toca en cada momento (`DEFAULT_SOUND` = los de serie, algunos son archivos nuestros; `SYNTH_SOUND` = el generado de cada momento, por si falta el archivo; elegido en ajustes, propio o "sin sonido"; lo que ya no existe vuelve al de serie). Tests en `soundChoice.test.ts`
 - `src/assets/sounds/`: audios que van dentro de la app y se pueden elegir para cualquier momento (ver `LEEME.md` ahí)
-- `src/lib/sounds.ts`: biblioteca de sonidos de casino generados con Web Audio (`SYNTH`), archivos de `src/assets/sounds/`, sonidos propios (grabados o elegidos, guardados en IndexedDB con `soundStore.ts`) y voz (`speechSynthesis` en web; `@capacitor-community/text-to-speech` en el APK, porque el WebView de Android no tiene voz). `announce()` aplica los ajustes de `useAlertConfig` (hoja `SoundSettings.tsx`, desde el altavoz de la cabecera)
+- `src/lib/sounds.ts`: biblioteca de sonidos de casino generados con Web Audio (`SYNTH`), archivos de `src/assets/sounds/`, sonidos propios (grabados o elegidos, guardados en IndexedDB con `soundStore.ts`) y voz (`speechSynthesis` en web; `@capacitor-community/text-to-speech` en el APK, porque el WebView de Android no tiene voz). `announce()` aplica los ajustes de `useAlertConfig` (sección `SoundSection.tsx` de Ajustes). Ajustes (`SettingsSheet.tsx`) se abre con la rueda de la cabecera en todas las pestañas; en el Reloj, el altavoz de la cabecera silencia con un toque
 - `src/lib/roster.ts`: amigos habituales (nombres en mayúsculas o minúsculas se guardan con la inicial en mayúscula) y quién juega hoy (`useRoster`, hoja `PlayersSheet.tsx` desde Inicio). La partida solo lleva nombres si los marcados cuadran con el número de jugadores. Tests en `roster.test.ts`
 - `src/lib/seats.ts`: sorteo de asientos y del botón, y botón y ciegas de cada mano (`handRoles`: ciegas a la izquierda del botón saltando eliminados; mano a mano el botón pone la pequeña; si cae el del botón, queda en su asiento vacío). Se sortea en el Reloj antes de empezar (`SeatsCard.tsx`) y se guarda en el roster; con sorteo, los nombres de la partida van en el orden de la mesa y `Game.tables` lleva los asientos y el botón de cada mesa, que se pasa a mano con "Pasar" en la tarjeta de ciegas. Con más de 9 (`MAX_PER_TABLE`) se sortean dos mesas; al caer alguien, si una tiene dos más que la otra se mueve a la siguiente ciega grande de la grande (`balanceMove`, `applyMove`: al asiento del último caído, nunca al del botón) y, cuando caben todos en una, se avisa de la mesa final y se sortea en el Reloj (`finalTableDue`). `SeatTable.tsx` dibuja la mesa en 2.5D solo con CSS (en lista con más de 10); con sorteo, "¿Quién cae?" (`KnockoutSheet.tsx`) se elige tocando el asiento, y tocando la fila del botón se abre la misma mesa solo para mirarla. Tests en `seats.test.ts`
 - `src/lib/storage.ts`: configuración y partida en curso guardadas en localStorage. Una sola copia en memoria por clave (`useSyncExternalStore`): un cambio en una pantalla (p. ej. jugadores en Inicio) se ve al momento en las demás

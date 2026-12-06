@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { BlindLevel } from '../lib/blinds'
 import type { ChipColor } from '../lib/chips'
 import { formatNumber } from '../lib/format'
@@ -8,6 +8,12 @@ import { CloseIcon, MinusIcon, PlusIcon } from './Icons'
 
 interface Props {
   chips: ChipColor[]
+  /** Lo contado ahora (id de la ficha → cuántas): al abrir, lo último o el stack inicial */
+  counts: Record<string, number>
+  /** Stack inicial por colores (partidas antiguas no lo tienen) */
+  initial?: Record<string, number>
+  /** Guarda lo contado; null vuelve al stack inicial */
+  onChange: (counts: Record<string, number> | null) => void
   level: BlindLevel
   /** Valores de las fichas ya retiradas (color-up) */
   retired: number[]
@@ -19,22 +25,26 @@ interface Props {
 const MAX_COUNT = 999
 
 /**
- * Hoja para que un jugador cuente su stack en un momento: un all-in, el
- * color-up o ver si va corto. No guarda nada: al cerrarla se pone a cero.
+ * Hoja "Mi stack" del que lleva el móvil: empieza con el stack inicial por
+ * colores y se va quitando o añadiendo lo que se pierde o gana. Lo contado se
+ * guarda con la partida, así al volver a abrirla sigue ahí. Sirve también
+ * para un all-in, el color-up o ver si se va corto.
  */
-export function StackCounter({ chips, level, retired, average, onClose }: Props) {
+export function StackCounter({ chips, counts, initial, onChange, level, retired, average, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [counts, setCounts] = useState<Record<string, number>>({})
 
   useEffect(() => {
     ref.current?.showModal()
   }, [])
 
   const setCount = (id: string, n: number) =>
-    setCounts((c) => ({ ...c, [id]: Math.min(MAX_COUNT, Math.max(0, Math.floor(n) || 0)) }))
+    onChange({ ...counts, [id]: Math.min(MAX_COUNT, Math.max(0, Math.floor(n) || 0)) })
   const close = () => ref.current?.close()
 
   const total = stackTotal(chips, counts)
+  const start = initial ? stackTotal(chips, initial) : null
+  const change = start !== null ? total - start : 0
+  const atStart = initial !== undefined && chips.every((c) => (counts[c.id] ?? 0) === (initial[c.id] ?? 0))
   const bb = bigBlindsOf(total, level.bigBlind)
   // Las retiradas se cambian por la ficha más pequeña que sigue en juego
   const retiredChips = chips.filter((c) => retired.includes(c.value))
@@ -65,6 +75,12 @@ export function StackCounter({ chips, level, retired, average, onClose }: Props)
             {formatNumber(bb)} BB
             {average && total > 0 && <> · {formatNumber(Math.round((total / average) * 10) / 10)}× la media</>}
           </span>
+          {start !== null && change !== 0 && (
+            <span className={change > 0 ? 'stack-up' : 'stack-down'}>
+              {change > 0 ? '+' : '−'}
+              {formatNumber(Math.abs(change))} desde el inicio ({formatNumber(start)})
+            </span>
+          )}
         </div>
         {total > 0 && bb < SHORT_BB && <p className="note">Menos de {SHORT_BB} ciegas grandes: zona de all-in.</p>}
 
@@ -113,9 +129,15 @@ export function StackCounter({ chips, level, retired, average, onClose }: Props)
           </p>
         )}
 
-        <button className="link" onClick={() => setCounts({})} disabled={total === 0}>
-          Poner a cero
-        </button>
+        {initial ? (
+          <button className="link" onClick={() => onChange(null)} disabled={atStart}>
+            Volver al stack inicial
+          </button>
+        ) : (
+          <button className="link" onClick={() => onChange({})} disabled={total === 0}>
+            Poner a cero
+          </button>
+        )}
       </div>
     </dialog>
   )

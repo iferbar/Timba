@@ -85,10 +85,11 @@ describe('payable', () => {
 })
 
 describe('curva suave', () => {
-  it('pasadas las primeras ciegas ninguna subida pasa de ×1,6', () => {
-    for (const players of [5, 6, 8, 9, 12, 18]) {
-      for (const durationMinutes of [120, 150, 180, 240]) {
-        for (const levelMinutes of [15, 20, 30]) {
+  // Solo se pasa de ×1,6 si la duración pedida no da para más (muchos jugadores o poco tiempo)
+  it('en partidas normales, pasadas las primeras ciegas ninguna subida pasa de ×1,6', () => {
+    for (const players of [5, 6, 7, 8, 9, 12]) {
+      for (const durationMinutes of [150, 180, 240]) {
+        for (const levelMinutes of [15, 20]) {
           const levels = blindStructure({ ...base, players, durationMinutes, levelMinutes })
           for (let i = 1; i < levels.length; i++) {
             const prev = levels[i - 1].bigBlind
@@ -126,5 +127,51 @@ describe('nextOvertimeLevel', () => {
   it('para al llegar al tope de niveles', () => {
     const levels = Array.from({ length: MAX_LEVELS }, (_, i) => ({ ...blindStructure(base)[0], level: i + 1 }))
     expect(nextOvertimeLevel(levels, base.chipValues, 20)).toBeNull()
+  })
+})
+
+describe('sets cuya ficha pequeña deja pocos valores bonitos', () => {
+  // Con fichas de 10 (Set 500 Héctor) la curva se atascaba en 60/120 y salían siempre 6 niveles
+  const sets: [string, number[], number][] = [
+    ['Set 500 Héctor', [10, 20, 50, 100, 500], 3000],
+    ['fichas de 1', [1, 5, 25, 100], 1500],
+    ['fichas de 20', [20, 100, 500], 3000],
+    ['fichas de 100', [100, 500, 1000, 5000], 20000],
+  ]
+
+  for (const [name, chipValues, startingStack] of sets) {
+    it(`${name}: los niveles cubren la duración pedida y nunca se dobla de golpe`, () => {
+      for (const durationMinutes of [120, 180, 240]) {
+        const levels = blindStructure({ players: 8, startingStack, chipValues, levelMinutes: 20, durationMinutes })
+        expect(levels.filter((l) => !l.overtime)).toHaveLength(durationMinutes / 20)
+        expect(levels.filter((l) => l.overtime).length).toBeGreaterThan(0)
+        for (let i = 1; i < levels.length; i++) {
+          const step = levels[i].bigBlind / levels[i - 1].bigBlind
+          expect(step).toBeGreaterThan(1)
+          expect(step).toBeLessThanOrEqual(2)
+          expect(levels[i].smallBlind % chipValues[0]).toBe(0)
+        }
+      }
+    })
+  }
+
+  it('Set 500 Héctor: más duración da más niveles', () => {
+    const count = (durationMinutes: number) =>
+      blindStructure({ players: 8, startingStack: 3000, chipValues: [10, 20, 50, 100, 500], levelMinutes: 20, durationMinutes })
+        .length
+    expect(count(180)).toBeGreaterThan(count(120))
+    expect(count(240)).toBeGreaterThan(count(180))
+  })
+  it('Set 500 Héctor con stack profundo: menos duración sube más deprisa y llega a tiempo', () => {
+    const input = { players: 8, startingStack: 2440, chipValues: [10, 20, 50, 100, 500], levelMinutes: 20 }
+    const at2h = blindStructure({ ...input, durationMinutes: 120 })
+    const at2h30 = blindStructure({ ...input, durationMinutes: 150 })
+    expect(at2h[5].bigBlind).toBeGreaterThan(at2h30[5].bigBlind)
+    // Al acabar el tiempo pedido la ciega grande anda por fichas totales / 12 (antes, menos de la mitad)
+    const target = (8 * 2440) / 12
+    for (const [levels, minutes] of [[at2h, 120], [at2h30, 150]] as const) {
+      const atTarget = levels.find((l) => l.startMinute >= minutes)!
+      expect(atTarget.bigBlind).toBeGreaterThan(target / 2.5)
+    }
   })
 })

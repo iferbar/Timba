@@ -7,8 +7,7 @@ import { isRunning } from '../lib/timer'
 import type { GameClock } from '../lib/useGameClock'
 import { Chip } from './Chip'
 import { LiveClock } from './LiveClock'
-import { BackupSheet } from './BackupSheet'
-import { ChevronIcon, ClockIcon, MinusIcon, PlayIcon, PlusIcon, SaveIcon, UsersIcon } from './Icons'
+import { ChevronIcon, ClockIcon, MinusIcon, PlayIcon, PlusIcon, UsersIcon } from './Icons'
 import { PlayersSheet } from './PlayersSheet'
 
 const ChipScene = lazy(() => import('./ChipScene'))
@@ -26,13 +25,12 @@ export function Home({ clock, onNavigate }: Props) {
   const [blindConfig] = useBlindConfig()
   const [roster] = useRoster()
   const [naming, setNaming] = useState(false)
-  const [backingUp, setBackingUp] = useState(false)
   const { game } = clock
 
   const set = chipConfig.sets.find((s) => s.id === chipConfig.selectedSetId) ?? chipConfig.sets[0]
   const chips = set ? sortedChips(set) : []
   const result = set
-    ? distribute(set, chipConfig.players, targetStackFor(set, chipConfig.stackMode, chipConfig.customStack))
+    ? distribute(set, chipConfig.players, targetStackFor(set, chipConfig.stackMode, chipConfig.customStack, chipConfig.players))
     : null
   const distribution = result?.ok ? result.distribution : null
   // Lo que más cambia en la mesa ("viene uno más"): se ajusta aquí sin ir a Fichas
@@ -156,14 +154,8 @@ export function Home({ clock, onNavigate }: Props) {
             <ChevronIcon />
           </button>
         </section>
-
-        <button className="link home-backup" onClick={() => setBackingUp(true)}>
-          <SaveIcon />
-          Copia de seguridad
-        </button>
       </div>
       {naming && <PlayersSheet onClose={() => setNaming(false)} />}
-      {backingUp && <BackupSheet onClose={() => setBackingUp(false)} />}
     </div>
   )
 }

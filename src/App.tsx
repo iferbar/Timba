@@ -3,8 +3,8 @@ import { AlertBanner } from './components/AlertBanner'
 import { BlindStructure } from './components/BlindStructure'
 import { ChipCalculator } from './components/ChipCalculator'
 import { Home, type Tab } from './components/Home'
-import { ChipIcon, ClockIcon, HomeIcon, LevelsIcon, SpadeIcon, SpeakerIcon, SpeakerOffIcon } from './components/Icons'
-import { SoundSettings } from './components/SoundSettings'
+import { ChipIcon, ClockIcon, GearIcon, HomeIcon, LevelsIcon, SpadeIcon, SpeakerIcon, SpeakerOffIcon } from './components/Icons'
+import { SettingsSheet } from './components/SettingsSheet'
 import { Timer } from './components/Timer'
 import { loadCustomSounds, loadLibrarySounds } from './lib/sounds'
 import { useAlertConfig } from './lib/storage'
@@ -23,8 +23,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>('inicio')
   const clock = useGameClock()
   const { game } = clock
-  const [alerts] = useAlertConfig()
-  const [soundOpen, setSoundOpen] = useState(false)
+  const [alerts, setAlerts] = useAlertConfig()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // Sonidos grabados o elegidos en otra sesión
   useEffect(() => {
@@ -51,15 +51,20 @@ export function App() {
               </strong>
             </button>
           )}
-          {tab !== 'inicio' && (
+          {/* En el Reloj, silenciar es un toque (alguien al teléfono); el resto va en Ajustes */}
+          {tab === 'reloj' && (
             <button
               className={`icon-btn sound-toggle ${alerts.muted ? 'muted' : ''}`}
-              onClick={() => setSoundOpen(true)}
-              aria-label={alerts.muted ? 'Sonido (silenciado)' : 'Sonido'}
+              onClick={() => setAlerts((c) => ({ ...c, muted: !c.muted }))}
+              aria-label={alerts.muted ? 'Activar el sonido' : 'Silenciar'}
+              aria-pressed={alerts.muted}
             >
               {alerts.muted ? <SpeakerOffIcon /> : <SpeakerIcon />}
             </button>
           )}
+          <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Ajustes">
+            <GearIcon />
+          </button>
         </div>
       </header>
 
@@ -90,7 +95,7 @@ export function App() {
       </nav>
 
       <AlertBanner />
-      {soundOpen && <SoundSettings onClose={() => setSoundOpen(false)} />}
+      {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
     </div>
   )
 }

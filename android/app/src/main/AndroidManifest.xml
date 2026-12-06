@@ -20,6 +20,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Cambia la notificación fija del reloj al acabar cada nivel (GameStatus.java) -->
+        <receiver android:name=".GameStatus" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

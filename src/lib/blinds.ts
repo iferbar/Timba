@@ -30,17 +30,36 @@ const OVERTIME_LEVELS = 4
 const MIN_COLOR_UP_GAP = 2
 const NICE_MANTISSAS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
 /**
- * Subida máxima de un nivel al siguiente (×1,6) una vez pasadas las primeras
- * ciegas (hasta 4 veces la inicial se puede doblar, como 5/10 → 10/20)
+ * Subida a la que se aspira como máximo de un nivel al siguiente (×1,6) una
+ * vez pasadas las primeras ciegas (hasta 4 veces la inicial se puede doblar,
+ * como 5/10 → 10/20). Es una preferencia, no una barrera: con algunos sets no
+ * hay valor que se pague entre medias (con fichas de 10, de 60/120 la
+ * siguiente es 100/200) y entonces se sube algo más antes que cortar la
+ * estructura.
  */
 const MAX_STEP = 1.6
 const EARLY_MAX_STEP = 2
+/** Lo que cuesta pasarse de MAX_STEP: mucho, para que solo pase cuando no hay otra */
+const OVER_STEP_PENALTY = 50
 /** Peso de que cada subida se parezca a la anterior frente a seguir la curva ideal */
 const SMOOTHNESS = 1
 /** Tope de niveles de prórroga que se añaden solos si la partida no acaba */
 export const MAX_LEVELS = 60
 
-const maxStep = (from: number, startBB: number) => (from < 4 * startBB ? EARLY_MAX_STEP : MAX_STEP) + 1e-9
+/**
+ * Subida a la que se aspira como mucho: ×2 al principio y ×1,6 después, salvo
+ * que el stack sea tan profundo que la duración elegida pida subir más rápido
+ * (hasta ×2): si no, con stacks grandes la partida se alargaba mucho más de lo
+ * pensado y daba igual elegir 2 h o 2 h 30.
+ */
+const maxStep = (from: number, startBB: number, growth: number) =>
+  Math.max(from < 4 * startBB ? EARLY_MAX_STEP : MAX_STEP, Math.min(EARLY_MAX_STEP, growth)) + 1e-9
+
+/** Penalización por subir más de lo que se aspira (0 si no se pasa) */
+function overStep(from: number, to: number, startBB: number, growth: number): number {
+  const over = Math.log(to / from) - Math.log(maxStep(from, startBB, growth))
+  return over > 0 ? OVER_STEP_PENALTY * (1 + over) ** 2 : 0
+}
 
 /** Ciegas grandes "bonitas" cuya ciega pequeña se paga con la ficha más baja */
 function niceBigBlinds(smallest: number, max: number): number[] {
@@ -67,8 +86,8 @@ export function payable(amount: number, values: number[]): boolean {
 /**
  * Ciegas grandes nivel a nivel: valores bonitos lo más cerca posible de la
  * curva ideal, pero buscando la secuencia entera (programación dinámica) para
- * que las subidas se parezcan entre sí y ninguna pase de ×1,6. Así no salen
- * saltos como 150 → 250 → 400 → 500 → 800 al final de la partida.
+ * que las subidas se parezcan entre sí y, si se puede, ninguna pase de ×1,6.
+ * Así no salen saltos como 150 → 250 → 400 → 500 → 800 al final de la partida.
  */
 function smoothBigBlinds(candidates: number[], startBB: number, growth: number, count: number): number[] {
   const c = candidates.includes(startBB) ? candidates : [startBB, ...candidates].sort((a, b) => a - b)
@@ -82,15 +101,16 @@ function smoothBigBlinds(candidates: number[], startBB: number, growth: number, 
     for (let j = 0; j < c.length; j++) {
       const fit = Math.log(c[j] / ideal) ** 2
       for (let k = 0; k < j; k++) {
-        if (cost[k] === Infinity || c[j] / c[k] > maxStep(c[k], startBB)) continue
-        const total = cost[k] + fit + SMOOTHNESS * (Math.log(c[j] / c[k]) - logGrowth) ** 2
+        if (cost[k] === Infinity) continue
+        const total =
+          cost[k] + fit + SMOOTHNESS * (Math.log(c[j] / c[k]) - logGrowth) ** 2 + overStep(c[k], c[j], startBB, growth)
         if (total < next[j]) {
           next[j] = total
           prev[j] = k
         }
       }
     }
-    // Sin valores para seguir subiendo (stack muy pequeño): se corta aquí
+    // Sin valores más altos (se acabaron las fichas para pagarlos): se corta aquí
     if (next.every((v) => v === Infinity)) break
     cost = next
     from.push(prev)
@@ -120,8 +140,8 @@ export function nextOvertimeLevel(levels: BlindLevel[], chipValues: number[], le
   const steps = Math.max(1, levels.length - 1 - levels.indexOf(back))
   const trend = Math.pow(last.bigBlind / back.bigBlind, 1 / steps)
   const ideal = last.bigBlind * Math.min(MAX_STEP, Math.max(1.25, trend))
-  const options = niceBigBlinds(smallest, last.bigBlind * MAX_STEP + 1).filter((bb) => bb > last.bigBlind)
-  // Si no hay valor bonito a menos de ×1,6, el doble (siempre se paga)
+  // Valores bonitos hasta el doble; si no hay ninguno, el doble (siempre se paga)
+  const options = niceBigBlinds(smallest, last.bigBlind * 2).filter((bb) => bb > last.bigBlind)
   const bigBlind = options.length
     ? options.reduce((best, bb) => (Math.abs(Math.log(bb / ideal)) < Math.abs(Math.log(best / ideal)) ? bb : best))
     : last.bigBlind * 2

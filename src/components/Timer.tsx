@@ -274,6 +274,9 @@ export function Timer({ clock, onGoToChips }: Props) {
       {counting && (
         <StackCounter
           chips={game.chips}
+          counts={game.myStack ?? game.startCounts ?? {}}
+          initial={game.startCounts}
+          onChange={clock.setMyStack}
           level={level}
           retired={retired}
           average={averageStack}

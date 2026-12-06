@@ -2,6 +2,7 @@ import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import { formatNumber } from './format'
+import { GameStatus, statusSegments } from './gameStatus'
 import type { AlertConfig } from './storage'
 import { isRunning, withLevelAhead, type Game } from './timer'
 
@@ -79,8 +80,10 @@ export function upcomingNotifications(game: Game, warnMinutes: number): LocalNot
   return out
 }
 
+/** Quita las programadas y también las que ya salieron (cancel solo quita las pendientes) */
 async function cancelAll() {
   await LocalNotifications.cancel({ notifications: ALL_IDS.map((id) => ({ id })) }).catch(() => {})
+  await LocalNotifications.removeDeliveredNotificationsById({ ids: ALL_IDS }).catch(() => {})
 }
 
 async function scheduleFor(game: Game | null, alerts: AlertConfig) {
@@ -91,9 +94,16 @@ async function scheduleFor(game: Game | null, alerts: AlertConfig) {
   await LocalNotifications.schedule({ notifications }).catch(() => {})
 }
 
+/** Notificación fija con el reloj (también en pausa y aunque esté silenciado: no suena) */
+async function showStatus(game: Game | null) {
+  if (!game || !(await prepareNotifications())) return
+  const segments = statusSegments(game)
+  if (segments.length) await GameStatus.show({ segments }).catch(() => {})
+}
+
 /**
- * Programa los avisos cada vez que la app se va a segundo plano y los borra al
- * volver. `current` da la partida y los ajustes de ese momento. Devuelve la
+ * Programa los avisos y pone la notificación fija del reloj cada vez que la
+ * app se va a segundo plano, y lo quita todo al volver. `current` da la partida y los ajustes de ese momento. Devuelve la
  * función para dejar de escuchar.
  */
 export function watchBackground(current: () => { game: Game | null; alerts: AlertConfig }): () => void {
@@ -101,11 +111,15 @@ export function watchBackground(current: () => { game: Game | null; alerts: Aler
   const onPause = () => {
     const { game, alerts } = current()
     void scheduleFor(game, alerts)
+    void showStatus(game)
   }
-  const onResume = () => void cancelAll()
+  const onResume = () => {
+    void cancelAll()
+    void GameStatus.hide().catch(() => {})
+  }
   const pause = App.addListener('pause', onPause)
   const resume = App.addListener('resume', onResume)
-  void cancelAll()
+  onResume()
   return () => {
     void pause.then((h) => h.remove())
     void resume.then((h) => h.remove())

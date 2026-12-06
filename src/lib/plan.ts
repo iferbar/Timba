@@ -15,6 +15,8 @@ export interface GamePlan {
   /** Mesas sorteadas (una, o dos si son más de 9), con quién empieza con el botón en cada una */
   tables?: TableDraw[]
   stack: number
+  /** Fichas de cada color (id → cuántas) que recibe cada jugador */
+  startCounts: Record<string, number>
   /** Buy-in en euros y premios del 1º al último premiado */
   buyIn: number
   prizes: number[]
@@ -32,7 +34,7 @@ export function useGamePlan(): GamePlan | null {
 
   const set = chipConfig.sets.find((s) => s.id === chipConfig.selectedSetId) ?? chipConfig.sets[0]
   if (!set) return null
-  const result = distribute(set, chipConfig.players, targetStackFor(set, chipConfig.stackMode, chipConfig.customStack))
+  const result = distribute(set, chipConfig.players, targetStackFor(set, chipConfig.stackMode, chipConfig.customStack, chipConfig.players))
   if (!result.ok) return null
 
   const namesFor = () => {
@@ -42,13 +44,14 @@ export function useGamePlan(): GamePlan | null {
   }
 
   const chips = sortedChips(set)
-  const { stack } = result.distribution
+  const { stack, perPlayer } = result.distribution
   return {
     set,
     chips,
     players: chipConfig.players,
     ...namesFor(),
     stack,
+    startCounts: Object.fromEntries(perPlayer.map((p) => [p.chip.id, p.count])),
     buyIn: prizeConfig.buyIn,
     prizes: prizePlan(chipConfig.players, prizeConfig),
     levelMinutes: blindConfig.levelMinutes,
