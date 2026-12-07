@@ -3,11 +3,11 @@ import { AlertBanner } from './components/AlertBanner'
 import { BlindStructure } from './components/BlindStructure'
 import { ChipCalculator } from './components/ChipCalculator'
 import { Home, type Tab } from './components/Home'
-import { ChipIcon, ClockIcon, GearIcon, HomeIcon, LevelsIcon, SpadeIcon, SpeakerIcon, SpeakerOffIcon } from './components/Icons'
+import { ChipIcon, ClockIcon, GearIcon, HomeIcon, LevelsIcon, SpadeIcon } from './components/Icons'
 import { SettingsSheet } from './components/SettingsSheet'
 import { Timer } from './components/Timer'
+import { formatNumber } from './lib/format'
 import { loadCustomSounds, loadLibrarySounds } from './lib/sounds'
-import { useAlertConfig } from './lib/storage'
 import { LiveClock } from './components/LiveClock'
 import { isRunning } from './lib/timer'
 import { useGameClock } from './lib/useGameClock'
@@ -23,7 +23,6 @@ export function App() {
   const [tab, setTab] = useState<Tab>('inicio')
   const clock = useGameClock()
   const { game } = clock
-  const [alerts, setAlerts] = useAlertConfig()
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   // Sonidos grabados o elegidos en otra sesión
@@ -45,26 +44,18 @@ export function App() {
           {/* En Inicio el botón grande ya muestra el nivel y el tiempo */}
           {game && tab !== 'reloj' && tab !== 'inicio' && (
             <button className="mini-clock" onClick={() => setTab('reloj')}>
-              {game.levels[game.index].smallBlind}/{game.levels[game.index].bigBlind}
+              {formatNumber(game.levels[game.index].smallBlind)}/{formatNumber(game.levels[game.index].bigBlind)}
               <strong className={isRunning(game) ? '' : 'paused'}>
                 <LiveClock game={game} />
               </strong>
             </button>
           )}
-          {/* En el Reloj, silenciar es un toque (alguien al teléfono); el resto va en Ajustes */}
-          {tab === 'reloj' && (
-            <button
-              className={`icon-btn sound-toggle ${alerts.muted ? 'muted' : ''}`}
-              onClick={() => setAlerts((c) => ({ ...c, muted: !c.muted }))}
-              aria-label={alerts.muted ? 'Activar el sonido' : 'Silenciar'}
-              aria-pressed={alerts.muted}
-            >
-              {alerts.muted ? <SpeakerOffIcon /> : <SpeakerIcon />}
+          {/* En Inicio no: el logotipo va centrado y la rueda quedaba suelta */}
+          {tab !== 'inicio' && (
+            <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Ajustes">
+              <GearIcon />
             </button>
           )}
-          <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Ajustes">
-            <GearIcon />
-          </button>
         </div>
       </header>
 

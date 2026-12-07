@@ -63,7 +63,7 @@ export function Home({ clock, onNavigate }: Props) {
             {game ? 'Continuar partida' : 'Empezar partida'}
             {game && level && (
               <small>
-                Nivel {level.level} · {level.smallBlind}/{level.bigBlind} ·{' '}
+                Nivel {level.level} · {formatNumber(level.smallBlind)}/{formatNumber(level.bigBlind)} ·{' '}
                 {isRunning(game) ? <LiveClock game={game} /> : 'en pausa'}
               </small>
             )}
@@ -147,7 +147,7 @@ export function Home({ clock, onNavigate }: Props) {
               {plan && (
                 <>
                   {' '}
-                  · empieza {plan.levels[0].smallBlind}/{plan.levels[0].bigBlind}
+                  · empieza {formatNumber(plan.levels[0].smallBlind)}/{formatNumber(plan.levels[0].bigBlind)}
                 </>
               )}
             </span>

@@ -1,6 +1,6 @@
 import { registerPlugin } from '@capacitor/core'
 import { formatNumber } from './format'
-import { isRunning, withLevelAhead, type Game } from './timer'
+import { formatClock, isRunning, withLevelAhead, type Game } from './timer'
 
 /**
  * Notificación fija del reloj en el APK (plugin nativo GameStatus, en
@@ -12,6 +12,8 @@ export interface StatusSegment {
   text: string
   /** Fin del nivel (ms); sin él, la partida está en pausa y no hay cuenta atrás */
   until?: number
+  /** En pausa: el tiempo que queda, fijo ("15:39"), en lugar de la cuenta atrás */
+  clock?: string
 }
 
 interface GameStatusPlugin {
@@ -31,7 +33,13 @@ export function statusSegments(game: Game): StatusSegment[] {
   const level = game.levels[game.index]
   if (!level) return []
   if (!isRunning(game) || game.endsAt === null) {
-    return [{ title: `En pausa · Nivel ${level.level} · ${blinds(level.smallBlind, level.bigBlind)}`, text: 'Toca para volver a la partida' }]
+    return [
+      {
+        title: `Nivel ${level.level} · ${blinds(level.smallBlind, level.bigBlind)}`,
+        text: 'En pausa · toca para volver',
+        clock: formatClock(game.remaining),
+      },
+    ]
   }
   const out: StatusSegment[] = []
   let g = game

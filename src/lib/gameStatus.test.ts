@@ -18,8 +18,8 @@ describe('notificación fija del reloj', () => {
     expect(segments[before].text).toMatch(/retirad las de 5/)
   })
 
-  it('en pausa, un solo tramo sin cuenta atrás', () => {
+  it('en pausa, un solo tramo con el tiempo que queda, fijo', () => {
     const segments = statusSegments(pause(play(newGame(levels, chips, 20), 0), 60_000))
-    expect(segments).toEqual([{ title: 'En pausa · Nivel 1 · 5/10', text: 'Toca para volver a la partida' }])
+    expect(segments).toEqual([{ title: 'Nivel 1 · 5/10', text: 'En pausa · toca para volver', clock: '19:00' }])
   })
 })

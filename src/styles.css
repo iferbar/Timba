@@ -1788,24 +1788,6 @@ input {
   min-width: 3.6em;
 }
 
-/* Altavoz de la cabecera: abre los ajustes de sonido */
-.sound-toggle {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-right: -8px;
-}
-
-.sound-toggle svg {
-  width: 22px;
-  height: 22px;
-}
-
-.sound-toggle.muted {
-  color: var(--danger);
-}
-
 /* Cartel a pantalla completa al subir las ciegas, burbuja y mano a mano */
 .alert-banner {
   position: fixed;
