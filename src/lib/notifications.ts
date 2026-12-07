@@ -4,7 +4,7 @@ import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/loc
 import { formatNumber } from './format'
 import { GameStatus, statusSegments } from './gameStatus'
 import type { AlertConfig } from './storage'
-import { isRunning, withLevelAhead, type Game } from './timer'
+import { autoPauseIndex, isRunning, withLevelAhead, type Game } from './timer'
 
 /**
  * Notificaciones del APK para cuando la app no está delante: al irse a segundo
@@ -58,6 +58,17 @@ export function upcomingNotifications(game: Game, warnMinutes: number): LocalNot
     const level = g.levels[game.index + k + 1]
     if (!level) break
     const at = game.endsAt + k * game.levelMs
+    // A las 6 horas el reloj se pausa solo: se avisa de eso y no de más subidas
+    if (game.index + k + 1 === autoPauseIndex(game)) {
+      out.push({
+        id: LEVEL_ID + k,
+        channelId: CHANNEL,
+        title: 'Reloj en pausa',
+        body: 'Llevabais 6 horas de partida. Toca para seguir.',
+        schedule: { at: new Date(at), allowWhileIdle: true },
+      })
+      break
+    }
     const colorUp = level.colorUp.length ? ` · Retirad las de ${level.colorUp.join(' y ')}` : ''
     out.push({
       id: LEVEL_ID + k,

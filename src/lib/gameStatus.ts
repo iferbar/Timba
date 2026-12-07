@@ -1,6 +1,6 @@
 import { registerPlugin } from '@capacitor/core'
 import { formatNumber } from './format'
-import { formatClock, isRunning, withLevelAhead, type Game } from './timer'
+import { autoPauseIndex, formatClock, isRunning, withLevelAhead, type Game } from './timer'
 
 /**
  * Notificación fija del reloj en el APK (plugin nativo GameStatus, en
@@ -54,6 +54,15 @@ export function statusSegments(game: Game): StatusSegment[] {
       text: next ? `Luego ${blinds(next.smallBlind, next.bigBlind)}${colorUp}` : 'Último nivel',
       until: game.endsAt + k * game.levelMs,
     })
+    // A las 6 horas el reloj se pausa solo: el tramo siguiente ya va en pausa
+    if (next && game.index + k + 1 === autoPauseIndex(game)) {
+      out.push({
+        title: `Nivel ${next.level} · ${blinds(next.smallBlind, next.bigBlind)}`,
+        text: 'En pausa: llevabais 6 horas',
+        clock: formatClock(game.levelMs),
+      })
+      break
+    }
   }
   return out
 }

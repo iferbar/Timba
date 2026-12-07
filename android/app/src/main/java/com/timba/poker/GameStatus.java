@@ -30,7 +30,14 @@ public class GameStatus extends BroadcastReceiver {
 
     private static final String PREFS = "timba_game_status";
     private static final String KEY = "segments";
-    private static final String CHANNEL = "timba-reloj";
+    /**
+     * Importancia normal (sale en el bloque principal, no en Silenciadas) pero
+     * sin sonido ni vibración. Es un canal nuevo porque Android no deja cambiar
+     * la importancia de uno ya creado; el antiguo (timba-reloj, importancia
+     * baja) se borra.
+     */
+    private static final String CHANNEL = "timba-partida";
+    private static final String OLD_CHANNEL = "timba-reloj";
     private static final int NOTIFICATION_ID = 7700;
     private static final int ALARM_ID = 7701;
 
@@ -101,7 +108,6 @@ public class GameStatus extends BroadcastReceiver {
             .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(content);
@@ -159,13 +165,17 @@ public class GameStatus extends BroadcastReceiver {
         }
     }
 
-    /** Canal silencioso: la notificación solo informa, los avisos con sonido van aparte */
+    /** Canal sin sonido: la notificación solo informa, los avisos con sonido van aparte */
     private static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Reloj de la partida", NotificationManager.IMPORTANCE_LOW);
+        if (manager == null) return;
+        if (manager.getNotificationChannel(OLD_CHANNEL) != null) manager.deleteNotificationChannel(OLD_CHANNEL);
+        if (manager.getNotificationChannel(CHANNEL) != null) return;
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "Reloj de la partida", NotificationManager.IMPORTANCE_DEFAULT);
         channel.setDescription("Nivel, ciegas y tiempo que queda con la app en segundo plano");
+        channel.setSound(null, null);
+        channel.enableVibration(false);
         channel.setShowBadge(false);
         manager.createNotificationChannel(channel);
     }

@@ -47,13 +47,24 @@ const SMOOTHNESS = 1
 export const MAX_LEVELS = 60
 
 /**
+ * Con stacks profundos la curva pide subir más de ×1,6 por nivel; se deja ese
+ * ritmo y un poco más (las cantidades bonitas que se pueden pagar se quedan
+ * siempre algo cortas y, sin margen, el retraso se acumulaba: con 2.440 en
+ * 2 h 30 la ciega grande llegaba a la mitad de lo previsto y la partida se
+ * alargaba casi una hora). Con stacks normales no cambia nada.
+ */
+const DEEP_STACK_MARGIN = 1.08
+
+/**
  * Subida a la que se aspira como mucho: ×2 al principio y ×1,6 después, salvo
  * que el stack sea tan profundo que la duración elegida pida subir más rápido
  * (hasta ×2): si no, con stacks grandes la partida se alargaba mucho más de lo
  * pensado y daba igual elegir 2 h o 2 h 30.
  */
-const maxStep = (from: number, startBB: number, growth: number) =>
-  Math.max(from < 4 * startBB ? EARLY_MAX_STEP : MAX_STEP, Math.min(EARLY_MAX_STEP, growth)) + 1e-9
+const maxStep = (from: number, startBB: number, growth: number) => {
+  const deep = growth > MAX_STEP ? Math.min(EARLY_MAX_STEP, growth * DEEP_STACK_MARGIN) : MAX_STEP
+  return Math.max(from < 4 * startBB ? EARLY_MAX_STEP : MAX_STEP, deep) + 1e-9
+}
 
 /** Penalización por subir más de lo que se aspira (0 si no se pasa) */
 function overStep(from: number, to: number, startBB: number, growth: number): number {

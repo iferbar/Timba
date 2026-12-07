@@ -7,6 +7,7 @@ import { ChipIcon, ClockIcon, GearIcon, HomeIcon, LevelsIcon, SpadeIcon } from '
 import { SettingsSheet } from './components/SettingsSheet'
 import { Timer } from './components/Timer'
 import { formatNumber } from './lib/format'
+import { useAlertConfig } from './lib/storage'
 import { loadCustomSounds, loadLibrarySounds } from './lib/sounds'
 import { LiveClock } from './components/LiveClock'
 import { isRunning } from './lib/timer'
@@ -24,6 +25,7 @@ export function App() {
   const clock = useGameClock()
   const { game } = clock
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [alerts] = useAlertConfig()
 
   // Sonidos grabados o elegidos en otra sesión
   useEffect(() => {
@@ -48,6 +50,12 @@ export function App() {
               <strong className={isRunning(game) ? '' : 'paused'}>
                 <LiveClock game={game} />
               </strong>
+            </button>
+          )}
+          {/* Aviso (no interruptor): con el sonido quitado no suena la subida; toca para ir a Ajustes */}
+          {tab === 'reloj' && alerts.muted && (
+            <button className="muted-chip" onClick={() => setSettingsOpen(true)}>
+              Sin sonido
             </button>
           )}
           {/* En Inicio no: el logotipo va centrado y la rueda quedaba suelta */}

@@ -88,7 +88,10 @@ export function useGameClock() {
       const now = Date.now()
       const next = tick(game, now)
       if (next !== game) {
-        if (next.index !== game.index) announceLevel(next, alerts)
+        if (!isRunning(next) && next.remaining > 0) {
+          // Pausa automática a las 6 horas (partida olvidada): cartel sin sonido
+          showBanner({ event: 'level', title: 'Reloj en pausa', subtitle: 'Llevabais 6 horas de partida. Dadle a seguir si aún jugáis.' })
+        } else if (next.index !== game.index) announceLevel(next, alerts)
         latest.current = { game: next, alerts }
         setStore({ game: next })
       }

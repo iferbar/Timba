@@ -12,6 +12,7 @@ import {
   remainingMs,
   setPlayersLeft,
   tick,
+  autoPauseIndex,
   alivePlayers,
   eliminate,
   moveButton,
@@ -228,5 +229,32 @@ describe('dos mesas en la partida', () => {
   it('las partidas antiguas de una mesa siguen teniendo su botón', () => {
     const old = { ...newGame(levels, [], 20), players: 3, names: ['Ana', 'Dani', 'Iván'], buttonSeat: 1 }
     expect(gameTables(old)).toEqual([{ seats: old.names, buttonSeat: 1 }])
+  })
+})
+
+describe('pausa automática de partidas olvidadas', () => {
+  const chips = [5, 10, 25, 50].map((value) => ({ id: String(value), name: '', color: '#fff', value, quantity: 50 }))
+  const HOUR = 60 * MIN
+
+  it('a las 6 horas de juego se pausa al empezar el nivel, con el tiempo entero', () => {
+    const g = tick(play(newGame(levels, chips, 20), 0), 17 * HOUR)
+    expect(g.index).toBe(autoPauseIndex(g))
+    expect(g.index).toBe(18)
+    expect(isRunning(g)).toBe(false)
+    expect(g.remaining).toBe(20 * MIN)
+  })
+
+  it('si se reanuda, sigue sin volver a pararse', () => {
+    const paused = tick(play(newGame(levels, chips, 20), 0), 7 * HOUR)
+    const resumed = play(paused, 7 * HOUR)
+    const later = tick(resumed, 9 * HOUR)
+    expect(isRunning(later)).toBe(true)
+    expect(later.index).toBe(24)
+  })
+
+  it('antes de las 6 horas sigue en marcha', () => {
+    const g = tick(play(newGame(levels, chips, 20), 0), 5 * HOUR + 50 * MIN)
+    expect(isRunning(g)).toBe(true)
+    expect(g.index).toBe(17)
   })
 })

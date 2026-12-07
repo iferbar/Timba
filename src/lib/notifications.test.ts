@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blindStructure } from './blinds'
 import { upcomingNotifications } from './notifications'
-import { newGame, pause, play } from './timer'
+import { goTo, newGame, pause, play } from './timer'
 
 const chips = [5, 10, 25, 50].map((value) => ({ id: String(value), name: '', color: '#fff', value, quantity: 50 }))
 const levels = blindStructure({ players: 6, startingStack: 385, chipValues: [5, 10, 25, 50], levelMinutes: 20, durationMinutes: 150 })
@@ -24,5 +24,12 @@ describe('notificaciones en segundo plano', () => {
   it('en pausa no se programa nada', () => {
     const g = pause(play(newGame(levels, chips, 20), 0), 1000)
     expect(upcomingNotifications(g, 1)).toEqual([])
+  })
+
+  it('a las 6 horas avisa de la pausa y no programa más subidas', () => {
+    const g = goTo(play(newGame(levels, chips, 20), Date.now()), 15, Date.now())
+    const ups = upcomingNotifications(g, 0)
+    expect(ups).toHaveLength(3)
+    expect(ups.at(-1)!.title).toBe('Reloj en pausa')
   })
 })

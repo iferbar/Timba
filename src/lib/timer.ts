@@ -90,7 +90,17 @@ export function withLevelAhead(game: Game, index = game.index): Game {
   return levels === game.levels ? game : { ...game, levels }
 }
 
-/** Avanza los niveles que hayan terminado. Si se acaba el último posible, se queda a 0. */
+/** Horas de juego tras las que el reloj se pausa solo (partida olvidada en marcha) */
+export const AUTO_PAUSE_MS = 6 * 60 * 60_000
+
+/** Primer nivel que empieza pasadas AUTO_PAUSE_MS de juego: al llegar a él, el reloj se pausa */
+export const autoPauseIndex = (game: Game) => Math.ceil(AUTO_PAUSE_MS / game.levelMs)
+
+/**
+ * Avanza los niveles que hayan terminado. Si se acaba el último posible, se
+ * queda a 0. Al llegar a las 6 horas de juego se pausa al empezar el nivel
+ * (una sola vez: si se reanuda, sigue sin volver a pararse).
+ */
 export function tick(game: Game, now: number): Game {
   if (game.endsAt === null || now < game.endsAt) return game
   let { index, endsAt } = game
@@ -100,6 +110,9 @@ export function tick(game: Game, now: number): Game {
     if (index >= next.levels.length - 1) break
     index++
     endsAt += game.levelMs
+    if (index === autoPauseIndex(game)) {
+      return { ...withLevelAhead(next, index), index, endsAt: null, remaining: game.levelMs }
+    }
   }
   next = withLevelAhead(next, index)
   if (now >= endsAt) return { ...next, index, endsAt: null, remaining: 0 }

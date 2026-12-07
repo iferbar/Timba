@@ -86,8 +86,9 @@ describe('payable', () => {
 
 describe('curva suave', () => {
   // Solo se pasa de ×1,6 si la duración pedida no da para más (muchos jugadores o poco tiempo)
+  // Una mesa (5–9) y 2 h 30 o más; con dos mesas o 2 h la curva sí pide subir más deprisa
   it('en partidas normales, pasadas las primeras ciegas ninguna subida pasa de ×1,6', () => {
-    for (const players of [5, 6, 7, 8, 9, 12]) {
+    for (const players of [5, 6, 7, 8, 9]) {
       for (const durationMinutes of [150, 180, 240]) {
         for (const levelMinutes of [15, 20]) {
           const levels = blindStructure({ ...base, players, durationMinutes, levelMinutes })
@@ -172,6 +173,21 @@ describe('sets cuya ficha pequeña deja pocos valores bonitos', () => {
     for (const [levels, minutes] of [[at2h, 120], [at2h30, 150]] as const) {
       const atTarget = levels.find((l) => l.startMinute >= minutes)!
       expect(atTarget.bigBlind).toBeGreaterThan(target / 2.5)
+    }
+  })
+
+  it('stacks profundos en 2 h 30 o 3 h: la ciega grande llega a tiempo a la meta', () => {
+    for (const startingStack of [2440, 3320, 5000]) {
+      for (const players of [6, 8]) {
+        for (const durationMinutes of [150, 180]) {
+          const levels = blindStructure({ players, startingStack, chipValues: [10, 20, 50, 100, 500], levelMinutes: 20, durationMinutes })
+          const target = (players * startingStack) / 12
+          const atTarget = levels.find((l) => l.startMinute >= durationMinutes)!
+          // Antes se quedaba en 0,45–0,75 de la meta: casi una hora más de partida
+          expect(atTarget.bigBlind / target).toBeGreaterThanOrEqual(0.74)
+          for (let i = 1; i < levels.length; i++) expect(levels[i].bigBlind / levels[i - 1].bigBlind).toBeLessThanOrEqual(2)
+        }
+      }
     }
   })
 })
